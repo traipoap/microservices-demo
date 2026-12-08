@@ -267,7 +267,7 @@ jobs:
           scan-type: fs
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
-          format: sarif
+          format: table
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
           exit-code: '1'
@@ -345,7 +345,7 @@ jobs:
           version: 'v0.77.0'
           scan-type: image
           image-ref: ${{ steps.image.outputs.image }}
-          format: sarif
+          format: table
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
           exit-code: '1'
