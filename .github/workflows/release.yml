@@ -23,6 +23,7 @@ permissions:
   contents: read
   packages: write
   id-token: write
+  security-events: write
 
 jobs:
   # Builds all 11 services from skaffold.yaml (context per service —
@@ -86,12 +87,66 @@ jobs:
       - name: "Stage 3: Trivy vulnerability gate"
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: 'v0.77.0'
           image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ steps.vars.outputs.tag }}
-          format: table
-          exit-code: "1"
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
+          vuln-type: 'os,library'
+          exit-code: '1'
+          # Keep true: the gate must fail ONLY on unfixed HIGH/CRITICAL.
+          # (false broadens the gate scan to ALL severities → it fails on
+          # LOW/MEDIUM too, which is not what we want as a release gate)
+          limit-severities-for-sarif: true
+
+      - name: Validate & normalize Trivy SARIF
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        run: |
+          jq 'del(.runs[].automationDetails.id)' trivy-results.sarif > trivy-results.sarif.tmp
+          mv trivy-results.sarif.tmp trivy-results.sarif
+
+      - name: Summarize SARIF findings (ground truth for the Security tab)
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        run: |
+          COUNT=$(jq '.runs[0].results | length' trivy-results.sarif)
+          echo "=== SARIF results count: $COUNT ==="
+          if [ "$COUNT" -gt 0 ]; then
+            echo "=== Findings (ruleId | level | target) ==="
+            jq -r '.runs[0].results[]? |
+              [(.ruleId // "?"), (.level // "?"),
+               (.locations[0].physicalLocation.artifactLocation.uri // "?")]
+              | @tsv' trivy-results.sarif | sort -u | head -100
+          else
+            echo "!!! SARIF is EMPTY — the gate failed but there is nothing to display."
+            echo "Check the Trivy log above for the real cause (secret scan / error)."
+          fi
+
+      - name: Upload Trivy results to GitHub Security tab
+        if: >-
+          always() &&
+          hashFiles('trivy-results.sarif') != '' &&
+          !(github.event_name == 'pull_request' &&
+            (github.event.pull_request.user.login == 'dependabot[bot]' ||
+             github.event.pull_request.head.repo.full_name != github.repository))
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-${{ matrix.service }}
+
+      - name: Print vulnerability table (informational — shows what blocked the build)
+        # No exit-code here: the gate above already enforces the block.
+        # This re-scan (warm cache) just renders the findings as a readable
+        # table in the job log so the exact CVEs/packages to fix are visible.
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.service }}:${{ steps.vars.outputs.tag }}
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -113,7 +168,7 @@ jobs:
           cache-from: type=gha
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: "Stage 4: Sign image digest (Keyless OIDC)"
         run: |

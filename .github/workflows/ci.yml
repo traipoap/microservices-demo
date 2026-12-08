@@ -25,6 +25,45 @@ permissions:
 
 jobs:
   # ==========================================
+  # Scope detection — gates the rest of the pipeline
+  # on what actually changed (code vs manifests vs docs-only)
+  # ==========================================
+  changes:
+    name: "Detect change scope"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code_changed: ${{ steps.d.outputs.code_changed }}
+      manifests_changed: ${{ steps.d.outputs.manifests_changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Compute changed paths
+        id: d
+        run: |
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          git fetch origin "$BASE"
+          CHANGED="$(git diff --name-only "origin/$BASE...HEAD")"
+          echo "Changed paths:"
+          echo "${CHANGED:-(none)}"
+          if echo "$CHANGED" | grep -qE '^(src/|protos/)' ; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -qE '^(kubernetes-manifests/|kustomize/|helm-chart/|istio-manifests/|terraform/|cloudbuild\.yaml|skaffold\.yaml)'; then
+            echo "manifests_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifests_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ==========================================
   # Stage 1: Fast Checks (run first, fail fast)
   # ==========================================
   secret-and-lint:
@@ -63,6 +102,12 @@ jobs:
 
   iac-and-k8s-check:
     name: "Stage 1: Dockerfile & Kustomize Scan"
+    needs:
+      - changes
+    # Docs-only changes have nothing to scan
+    if: >-
+      needs.changes.outputs.code_changed == 'true' ||
+      needs.changes.outputs.manifests_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -77,6 +122,8 @@ jobs:
       - name: Scan Dockerfile & K8s manifests with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          # Pin scanner version to match the image scan in release.yml
+          version: 'v0.77.0'
           scan-type: config
           scan-ref: .
           severity: CRITICAL,HIGH
@@ -88,8 +135,9 @@ jobs:
   unit-tests:
     name: "Stage 2: Unit Tests (Go + C#)"
     needs:
+      - changes
       - secret-and-lint
-      - iac-and-k8s-check
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -127,7 +175,9 @@ jobs:
   dependency-audit:
     name: "Stage 2: Python Dependency Audit"
     needs:
+      - changes
       - secret-and-lint
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -154,8 +204,9 @@ jobs:
   sonarqube:
     name: "Stage 2: SonarQube Scan & Quality Gate"
     needs:
+      - changes
       - secret-and-lint
-      - iac-and-k8s-check
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -181,7 +232,7 @@ jobs:
 
       - name: SonarQube Scan & Quality Gate
         if: steps.sonar.outputs.enabled == 'true'
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v8.1.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -196,13 +247,26 @@ jobs:
   # ==========================================
   promote-to-main:
     name: "Promote develop into main"
+    # always() is REQUIRED: a needed job that was SKIPPED (manifest-only or
+    # docs-only runs) would auto-skip this job by default. We opt out and
+    # allow each gate to be success OR skipped — a FAILED gate still blocks.
     needs:
+      - changes
       - secret-and-lint
       - iac-and-k8s-check
       - unit-tests
       - dependency-audit
       - sonarqube
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/develop' &&
+      needs.changes.result == 'success' &&
+      needs.secret-and-lint.result == 'success' &&
+      (needs.iac-and-k8s-check.result == 'success' || needs.iac-and-k8s-check.result == 'skipped') &&
+      (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'skipped') &&
+      (needs.dependency-audit.result == 'success' || needs.dependency-audit.result == 'skipped') &&
+      (needs.sonarqube.result == 'success' || needs.sonarqube.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
