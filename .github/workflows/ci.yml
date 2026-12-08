@@ -264,7 +264,7 @@ jobs:
     # docs-only runs) would auto-skip this job by default. We opt out and
     # allow each gate to be success OR skipped — a FAILED gate still blocks.
     needs:
-      - changes
+      # - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
       # - iac-and-k8s-check  (disabled with if: false — re-add when re-enabling)
       # - unit-tests
