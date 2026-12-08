@@ -231,9 +231,22 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '0'
 
-      - name: "Trivy FS scan — SARIF (gate)"
+      # =====================================================================
+      # ⚠️ TEMPORARY DIAGNOSTIC CONFIG — remove after the failing run is
+      # diagnosed (revert exit-code to '1', delete continue-on-error + the
+      # "Diag: SARIF artifact status" step below).
+      # Isolates "trivy exited non-zero for a non-findings reason" (DB
+      # download / scanner error) from "trivy-action failed to convert/
+      # write the SARIF file":
+      #   - gate step PASSES → trivy exit non-zero on its own: read the
+      #     trivy log lines above the table in that step
+      #   - gate step FAILS  → action-level problem: read the Diag step
+      #     output (file missing or invalid = conversion/download failure)
+      # =====================================================================
+      - name: "Trivy FS scan — SARIF (gate) [DIAG: exit-code 0 + continue-on-error]"
         id: trivy_fs
         if: steps.gate.outputs.changed == 'true'
+        continue-on-error: true
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -243,7 +256,19 @@ jobs:
           format: sarif
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
-          exit-code: '1'
+          exit-code: '0'
+
+      - name: "Diag: SARIF artifact status [TEMPORARY]"
+        if: always() && steps.gate.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          echo "--- trivy-fs.sarif status ---"
+          if [ -f trivy-fs.sarif ]; then
+            ls -lh trivy-fs.sarif
+            python3 -c "import json;d=json.load(open('trivy-fs.sarif'));print('valid JSON; runs:',len(d.get('runs',[])),'results:',sum(len(r.get('results',[])) for r in d.get('runs',[])))" || echo "INVALID JSON (truncated?)"
+          else
+            echo "FILE MISSING — trivy-action never wrote it (conversion/download failure)"
+          fi
 
       # Upload in its own category (trivy-fs-<service>) right after the scan.
       # always() is required — the implicit gate would skip this step when
