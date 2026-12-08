@@ -186,7 +186,8 @@ jobs:
     needs:
       - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
-    if: needs.changes.outputs.code_changed == 'true'
+    if: false
+    # if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -215,7 +216,7 @@ jobs:
     needs:
       - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
-    if: needs.changes.outputs.code_changed == 'false'
+    if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
