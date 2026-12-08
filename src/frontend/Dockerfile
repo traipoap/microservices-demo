@@ -30,10 +30,15 @@ ARG SKAFFOLD_GO_GCFLAGS
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build -ldflags="-s -w" -gcflags="${SKAFFOLD_GO_GCFLAGS}" -o /go/bin/frontend .
 
 FROM gcr.io/distroless/static
+
+# distroless has no shell or user database, so use a numeric UID/GID.
+# 1000:1000 matches runAsUser/runAsGroup in
+# kubernetes-manifests/frontend.yaml (runAsNonRoot: true).
+USER 1000:1000
 WORKDIR /src
-COPY --from=builder /go/bin/frontend /src/server
-COPY ./templates ./templates
-COPY ./static ./static
+COPY --chown=1000:1000 --from=builder /go/bin/frontend /src/server
+COPY --chown=1000:1000 ./templates ./templates
+COPY --chown=1000:1000 ./static ./static
 
 # Definition of this variable is used by 'skaffold debug' to identify a golang binary.
 # Default behavior - a failure prints a stack trace for the current goroutine.
