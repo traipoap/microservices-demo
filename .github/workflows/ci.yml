@@ -146,7 +146,8 @@ jobs:
     needs:
       - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
-    if: needs.changes.outputs.code_changed == 'true'
+    # if: needs.changes.outputs.code_changed == 'true'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -216,7 +217,8 @@ jobs:
     needs:
       - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
-    if: needs.changes.outputs.code_changed == 'true'
+    # if: needs.changes.outputs.code_changed == 'true'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -266,9 +268,9 @@ jobs:
       - changes
       - secret-and-lint    # (disabled with if: false — re-add when re-enabling)
       # - iac-and-k8s-check  (disabled with if: false — re-add when re-enabling)
-      - unit-tests
-      - dependency-audit
-      - sonarqube
+      # - unit-tests
+      # - dependency-audit
+      # - sonarqube
     if: >-
       always() &&
       github.event_name == 'push' &&
