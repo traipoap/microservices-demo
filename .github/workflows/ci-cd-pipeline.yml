@@ -52,8 +52,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Per-service change detection. Services with no changes skip their
-  # entire lane (keep using the previously pushed image).
+  # Per-service change detection. Exposes:
+  #   - <service>_changed   (static per-service flags, for reporting/other jobs)
+  #   - changed_services    (space-separated list, e.g. "adservice frontend")
+  # GitHub does not allow dynamic needs/steps output keys, so the list is
+  # computed once in shell here and referenced everywhere with its static name.
   detect-changes:
     name: "Gate 2: Detect changed services"
     runs-on: ubuntu-latest
@@ -73,44 +76,36 @@ jobs:
       recommendationservice_changed: ${{ steps.filter.outputs.recommendationservice_changed }}
       shippingservice_changed: ${{ steps.filter.outputs.shippingservice_changed }}
       shoppingassistantservice_changed: ${{ steps.filter.outputs.shoppingassistantservice_changed }}
-      any_service_changed: ${{ steps.filter.outputs.any_service_changed }}
+      changed_services: ${{ steps.filter.outputs.changed_services }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Path filters
-        uses: dorny/paths-filter@v4
+      - name: Compute changed paths
         id: filter
-        with:
-          filters: |
-            adservice_changed:
-              - 'src/adservice/**'
-            cartservice_changed:
-              - 'src/cartservice/**'
-            checkoutservice_changed:
-              - 'src/checkoutservice/**'
-            currencyservice_changed:
-              - 'src/currencyservice/**'
-            emailservice_changed:
-              - 'src/emailservice/**'
-            frontend_changed:
-              - 'src/frontend/**'
-            loadgenerator_changed:
-              - 'src/loadgenerator/**'
-            paymentservice_changed:
-              - 'src/paymentservice/**'
-            productcatalogservice_changed:
-              - 'src/productcatalogservice/**'
-            recommendationservice_changed:
-              - 'src/recommendationservice/**'
-            shippingservice_changed:
-              - 'src/shippingservice/**'
-            shoppingassistantservice_changed:
-              - 'src/shoppingassistantservice/**'
-            any_service_changed:
-              - 'src/**'
+        run: |
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          git fetch origin "$BASE"
+          CHANGED="$(git diff --name-only "origin/$BASE...HEAD")"
+          echo "Changed paths:"
+          echo "${CHANGED:-(none)}"
+          changed=""
+          for svc in \
+            adservice cartservice checkoutservice currencyservice emailservice \
+            frontend loadgenerator paymentservice productcatalogservice \
+            recommendationservice shippingservice shoppingassistantservice; do
+            if echo "$CHANGED" | grep -qE "^src/$svc/"; then
+              echo "${svc}_changed=true" >> "$GITHUB_OUTPUT"
+              changed="$changed $svc"
+            else
+              echo "${svc}_changed=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+          echo "changed_services=${changed# }" >> "$GITHUB_OUTPUT"
+          echo "Changed services: ${changed# }"
 
   # ==========================================
   # Stage 2 — one parallel lane per changed service
@@ -119,11 +114,16 @@ jobs:
   # Lane order (matches the design):
   #   Test → SonarQube (SAST) → Trivy FS (SCA) + Config (Dockerfile)
   #   → Build candidate → Trivy Image + SARIF → Push verified image
+  #
+  # NOTE: `matrix` is not available in job-level `if`, and needs/steps
+  # output keys must be static — so the job-level gate uses the static
+  # `changed_services` list, and each leg gates itself with a step-level
+  # check (`steps.gate.outputs.changed`) that may use `matrix.service`.
   # ==========================================
   service-pipeline:
     name: "Lane: ${{ matrix.service }}"
     needs: [secret-scan, detect-changes]
-    if: needs.detect-changes.outputs.${{ matrix.service }}_changed == 'true'
+    if: needs.detect-changes.outputs.changed_services != ''
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -150,15 +150,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Per-leg gate: skipped when this service is not in the changed
+      # list, which leaves steps.gate.outputs.changed empty and skips
+      # every subsequent step in this leg (unchanged = keep old image).
+      - name: "Gate: service changed?"
+        id: gate
+        if: contains(' ' + needs.detect-changes.outputs.changed_services + ' ', ' ' + matrix.service + ' ')
+        run: echo "changed=true" >> "$GITHUB_OUTPUT"
+
       # ---- Toolchain — only what this lane needs ----
       - name: Set up Go
-        if: contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
+        if: steps.gate.outputs.changed == 'true' && contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
         uses: actions/setup-go@v7
         with:
           go-version: '1.27'
 
       - name: Set up .NET
-        if: matrix.service == 'cartservice'
+        if: steps.gate.outputs.changed == 'true' && matrix.service == 'cartservice'
         uses: actions/setup-dotnet@v6
         env:
           DOTNET_INSTALL_DIR: './.dotnet'
@@ -169,14 +177,14 @@ jobs:
       # (Services without a test suite — Python/Node services and adservice —
       # have no test step; their lane proceeds straight to SAST/SCA.)
       - name: "Unit Test & Coverage (Go)"
-        if: contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
+        if: steps.gate.outputs.changed == 'true' && contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
         timeout-minutes: 10
         run: |
           cd "src/${{ matrix.service }}"
           go test ./... -cover -covermode=atomic
 
       - name: "Unit Test & Coverage (C#)"
-        if: matrix.service == 'cartservice'
+        if: steps.gate.outputs.changed == 'true' && matrix.service == 'cartservice'
         timeout-minutes: 10
         run: dotnet test src/cartservice/ --collect:"XPlat Code Coverage"
 
@@ -189,6 +197,7 @@ jobs:
       # automatic project creation).
       - name: Resolve SonarQube availability
         id: sonar
+        if: steps.gate.outputs.changed == 'true'
         run: |
           if [ -n "${{ secrets.SONAR_TOKEN }}" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -197,7 +206,7 @@ jobs:
           fi
 
       - name: SonarQube Scan (SAST)
-        if: steps.sonar.outputs.enabled == 'true'
+        if: steps.gate.outputs.changed == 'true' && steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v8.1.0
         env:
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
@@ -205,7 +214,7 @@ jobs:
           SONAR_SCANNER_ARGS: '-DprojectKey=microservices-demo-${{ matrix.service }} -Dproject.settings=./sonar-project.properties'
 
       - name: SonarQube Quality Gate
-        if: steps.sonar.outputs.enabled == 'true'
+        if: steps.gate.outputs.changed == 'true' && steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-quality-gate-action@v1.2.1
         timeout-minutes: 5
         env:
@@ -214,6 +223,7 @@ jobs:
       # ---- 3) Trivy FS (SCA / vulns + secrets) & Dockerfile config scan ----
       # Scanner version pinned to match the image scan and release.yml.
       - name: "Trivy FS scan (SCA)"
+        if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -223,6 +233,7 @@ jobs:
           exit-code: '1'
 
       - name: "Trivy config scan (Dockerfile)"
+        if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -233,9 +244,11 @@ jobs:
 
       # ---- 4) Build candidate image ----
       - name: Set up Docker Buildx
+        if: steps.gate.outputs.changed == 'true'
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
+        if: steps.gate.outputs.changed == 'true'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -244,6 +257,7 @@ jobs:
 
       - name: Resolve image reference
         id: image
+        if: steps.gate.outputs.changed == 'true'
         run: |
           owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
           image="${REGISTRY}/${owner}/${{ matrix.service }}:${GITHUB_SHA}"
@@ -252,6 +266,7 @@ jobs:
       # Build once, load into the local daemon so the image scan inspects
       # the exact bytes that get pushed.
       - name: "Build candidate image (local load)"
+        if: steps.gate.outputs.changed == 'true'
         uses: docker/build-push-action@v6
         with:
           context: src/${{ matrix.service }}
@@ -267,6 +282,7 @@ jobs:
       # so an unverified image can never reach the registry.
       - name: "Trivy image scan"
         id: trivy_image
+        if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -279,13 +295,14 @@ jobs:
       # Upload the report whether the scan passed or failed, so findings
       # land in code scanning.
       - name: "Upload SARIF to code scanning"
-        if: steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure'
+        if: steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
 
       # ---- 6) Push verified image ----
       - name: "Push verified image"
+        if: steps.gate.outputs.changed == 'true'
         run: docker push "${{ steps.image.outputs.image }}"
 
   # ==========================================
@@ -318,16 +335,8 @@ jobs:
       - name: List services to bump
         id: changed
         run: |
-          services=""
-          for svc in \
-            adservice cartservice checkoutservice currencyservice emailservice \
-            frontend loadgenerator paymentservice productcatalogservice \
-            recommendationservice shippingservice shoppingassistantservice; do
-            if [ "${{ needs.detect-changes.outputs.${svc}_changed }}" = "true" ]; then
-              services="${services} ${svc}"
-            fi
-          done
-          echo "services=${services# }" >> "$GITHUB_OUTPUT"
+          services="${{ needs.detect-changes.outputs.changed_services }}"
+          echo "services=${services}" >> "$GITHUB_OUTPUT"
           echo "Bumping: ${services:-<none>}"
 
       # Work on main so ArgoCD's source branch is the one that changes.
