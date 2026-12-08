@@ -211,6 +211,7 @@ jobs:
       - name: SonarQube Scan (SAST)
         if: steps.gate.outputs.changed == 'true' && steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v8.1.0
+        timeout-minutes: 2
         env:
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -219,7 +220,7 @@ jobs:
       - name: SonarQube Quality Gate
         if: steps.gate.outputs.changed == 'true' && steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-quality-gate-action@v1.2.1
-        timeout-minutes: 5
+        timeout-minutes: 2
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
