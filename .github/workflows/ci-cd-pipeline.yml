@@ -283,6 +283,9 @@ jobs:
       # ---- 5) Trivy image scan + SARIF upload ----
       # exit-code 1 on CRITICAL/HIGH => lane fails BEFORE the push below,
       # so an unverified image can never reach the registry.
+      # `output:` is REQUIRED for the file to exist — `format: sarif` alone
+      # only prints the report to the job log (upload-sarif then fails with
+      # "trivy-results.sarif does not exist").
       - name: "Trivy image scan"
         id: trivy_image
         if: steps.gate.outputs.changed == 'true'
@@ -292,6 +295,7 @@ jobs:
           scan-type: image
           image-ref: ${{ steps.image.outputs.image }}
           format: sarif
+          output: trivy-results.sarif
           severity: CRITICAL,HIGH
           exit-code: '1'
 
@@ -302,10 +306,13 @@ jobs:
       # never runs (documented gotcha — the implicit gate short-circuits
       # before the expression is evaluated).
       - name: "Upload SARIF to code scanning"
-        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
+        if: |
+          always() && steps.gate.outputs.changed == 'true' &&
+            (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
+          category: trivy-${{ inputs.service }}
 
       # ---- 6) Push verified image ----
       - name: "Push verified image"
