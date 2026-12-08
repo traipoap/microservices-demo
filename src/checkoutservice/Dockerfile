@@ -32,9 +32,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build -ldflags="-s -w
 
 FROM gcr.io/distroless/static
 
-# distroless has no shell or user database, so use a numeric UID/GID.
-# 1000:1000 matches runAsUser/runAsGroup in
-# kubernetes-manifests/checkoutservice.yaml (runAsNonRoot: true).
+# Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
 USER 1000:1000
 WORKDIR /src
 COPY --chown=1000:1000 --from=builder /checkoutservice /src/checkoutservice

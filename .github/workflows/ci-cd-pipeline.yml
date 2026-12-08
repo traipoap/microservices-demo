@@ -27,13 +27,8 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  # ==========================================
-  # Stage 1 — Repo-level gates (run in parallel)
-  #
-  # Gitleaks is the hard fail-fast gate: a leaked secret fails this job,
-  # which auto-skips every Stage 2 lane. No service ever builds/pushes
-  # on a repo that failed the secret scan.
-  # ==========================================
+  # Stage 1 — Repo-level gates (parallel). Gitleaks is the hard gate:
+  # a leaked secret auto-skips every Stage 2 lane.
   secret-scan:
     name: "Gate 1: Gitleaks Secret Scan (repo-wide)"
     runs-on: ubuntu-latest
@@ -52,11 +47,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Per-service change detection. Exposes:
-  #   - <service>_changed   (static per-service flags, for reporting/other jobs)
-  #   - changed_services    (space-separated list, e.g. "adservice frontend")
-  # GitHub does not allow dynamic needs/steps output keys, so the list is
-  # computed once in shell here and referenced everywhere with its static name.
+  # Per-service change detection: <service>_changed flags + a
+  # `changed_services` list (static names — GitHub forbids dynamic output keys).
   detect-changes:
     name: "Gate 2: Detect changed services"
     runs-on: ubuntu-latest
@@ -107,19 +99,12 @@ jobs:
           echo "changed_services=${changed# }" >> "$GITHUB_OUTPUT"
           echo "Changed services: ${changed# }"
 
-  # ==========================================
-  # Stage 2 — one parallel lane per changed service
-  # fail-fast: false → a failing lane never blocks the others;
-  # the Stage 3 fan-in decides all-or-nothing.
-  # Lane order (matches the design):
-  #   Test → SonarQube (SAST) → Trivy FS (SCA + misconfiguration)
-  #   → Build candidate → Trivy Image + SARIF → Push verified image
-  #
-  # NOTE: `matrix` is not available in job-level `if`, and needs/steps
-  # output keys must be static — so the job-level gate uses the static
-  # `changed_services` list, and each leg gates itself with a step-level
-  # check (`steps.gate.outputs.changed`) that may use `matrix.service`.
-  # ==========================================
+  # Stage 2 — one parallel lane per changed service (fail-fast: false;
+  # Stage 3 fan-in decides all-or-nothing).
+  # Order: Test → SonarQube → Trivy FS → Build → Trivy Image+SARIF → Push
+  # NOTE: `matrix` is unavailable in job-level `if` and output keys must be
+  # static → job gate uses `changed_services`; each leg self-gates via
+  # steps.gate.outputs.changed (step-level if may use matrix.service).
   service-pipeline:
     name: "Lane: ${{ matrix.service }}"
     needs: [secret-scan, detect-changes]
@@ -151,11 +136,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Per-leg gate: skipped when this service is not in the changed
-      # list, which leaves steps.gate.outputs.changed empty and skips
-      # every subsequent step in this leg (unchanged = keep old image).
-      # Note: no service name in the fixed list is a substring of another,
-      # so a plain contains() over the space-separated list is exact.
+      # Per-leg gate: unchanged service => this step skips => all later
+      # steps in the leg skip. (No service name is a substring of another,
+      # so plain contains() over the list is exact.)
       - name: "Gate: service changed?"
         id: gate
         if: contains(needs.detect-changes.outputs.changed_services, matrix.service)
@@ -167,8 +150,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.27'
-          # Cache the module cache (keyed on go.sum) so `go test` skips
-          # re-downloading dependencies on every run.
+          # Cache Go modules (keyed on go.sum) to skip re-downloading deps.
           cache: true
           cache-dependency-path: src/${{ matrix.service }}/go.sum
 
@@ -189,9 +171,7 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      # ---- 1) Unit Test & Coverage ----
-      # (Services without a test suite — Python/Node services and adservice —
-      # have no test step; their lane proceeds straight to SAST/SCA.)
+      # ---- 1) Unit Test & Coverage (services without a test suite skip this) ----
       - name: "Unit Test & Coverage (Go)"
         if: steps.gate.outputs.changed == 'true' && contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
         timeout-minutes: 10
@@ -205,12 +185,9 @@ jobs:
         run: dotnet test src/cartservice/ --collect:"XPlat Code Coverage"
 
       # ---- 2) SonarQube Scan & Quality Gate (SAST) ----
-      # `secrets` is not allowed in a step `if` that uses an action, so the
-      # flag is computed in a run step. Missing token => step skipped, lane
-      # still succeeds (same pattern as the SonarQube job in cicd-security.yml).
-      # Each lane uses its own SonarQube project:
-      # microservices-demo-<service> (create it in SonarQube, or enable
-      # automatic project creation).
+      # Token checked in a run step (secrets not allowed in action `if`);
+      # missing token => skipped, lane still succeeds. Per-lane project:
+      # microservices-demo-<service> (create it or enable auto-creation).
       - name: Resolve SonarQube availability
         id: sonar
         if: steps.gate.outputs.changed == 'true'
@@ -238,28 +215,21 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
-      # `trivy fs` scans the whole service directory INCLUDING the Dockerfile
-      # for misconfiguration — so the former separate `config` scan is folded
-      # in: one less scanner download + one less scan run per lane.
-      # Scanner version pinned to match the image scan and release.yml.
-      # Trivy DB cached across runs (unique key + prefix restore) so lanes
-      # after the first don't re-download the vulnerability DB.
-      # `format: sarif` + `output:` write the report to a file so it can be
-      # uploaded to code scanning in its own category (trivy-fs-<service>).
+      # `trivy fs` covers the Dockerfile misconfig too. Version pinned to
+      # match the image scan. Table step = log, SARIF step = gate + upload.
       - name: Cache Trivy DB
         if: steps.gate.outputs.changed == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/trivy
-          # Per-lane key so 12 parallel lanes don't race on saving the
-          # same cache entry; restore still falls back to the newest
-          # trivy-db-* entry (rolling cache pattern).
+          # Per-lane key (12 parallel lanes share the restore prefix).
           key: trivy-db-${{ matrix.service }}-${{ github.sha }}
           restore-keys: |
             trivy-db-
 
-      - name: "Trivy FS scan (SCA + misconfiguration)"
-        id: trivy_fs
+      - name: "Trivy FS scan — table (log)"
+        # Informational only: exit-code 0 so the findings table always shows
+        # in the log; the SARIF step below is the gate.
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -268,26 +238,29 @@ jobs:
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
           format: table
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: "Trivy FS scan — SARIF (gate)"
+        id: trivy_fs
+        if: steps.gate.outputs.changed == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: fs
+          scan-ref: src/${{ matrix.service }}
+          scanners: vuln,misconfig,secret
+          format: sarif
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
           exit-code: '1'
 
-      # Upload right after the scan, in its own category so dependency
-      # (lockfile) findings stay separate from the image-scan report
-      # (trivy-<service>).
-      # TWO independent rules, BOTH required:
-      #   1. `always()` — without it GitHub's implicit gate ("all previous
-      #      steps must have succeeded") skips this step the moment the scan
-      #      fails, before the expression is even evaluated.
-      #   2. `steps.*.result` is a WORD — 'success' | 'failure' | 'skipped'
-      #      | 'cancelled'. It is NEVER a numeric exit code, so
-      #      `result == '0'` / `== '1'` can never be true. (The result check
-      #      also keeps the upload from running when the scan was skipped —
-      #      then the SARIF file doesn't exist.)
+      # Upload in its own category (trivy-fs-<service>) right after the scan.
+      # always() is required — the implicit gate would skip this step when
+      # the scan fails. result is a word ('success'/'failure'), never '0'/'1';
+      # the check also skips upload when the scan was skipped (no SARIF file).
       - name: "Upload SARIF (FS dependencies) to code scanning"
-        if: |
-          steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == '')
+        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
@@ -325,20 +298,15 @@ jobs:
           push: false
           load: true
           tags: ${{ steps.image.outputs.image }}
-          # Per-service cache key (the default key is shared by all 12
-          # lanes) so each lane restores its own layers — including the
-          # base images — instead of re-pulling on every run.
+          # Per-service key (default is shared by all 12 lanes) — restores
+          # this lane's layers, incl. base images.
           cache-from: type=gha,key=build-${{ matrix.service }}
           cache-to: type=gha,mode=max,key=build-${{ matrix.service }}
 
       # ---- 5) Trivy image scan + SARIF upload ----
-      # exit-code 1 on CRITICAL/HIGH => lane fails BEFORE the push below,
-      # so an unverified image can never reach the registry.
-      # `output:` is REQUIRED for the file to exist — `format: sarif` alone
-      # only prints the report to the job log (upload-sarif then fails with
-      # "trivy-results.sarif does not exist").
-      - name: "Trivy image scan"
-        id: trivy_image
+      # Table step = log; SARIF step = gate (exit-code 1 on CRITICAL/HIGH
+      # fails the lane before the push). `output:` required for the upload.
+      - name: "Trivy image scan — table (log)"
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -346,17 +314,25 @@ jobs:
           scan-type: image
           image-ref: ${{ steps.image.outputs.image }}
           format: table
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: "Trivy image scan — SARIF (gate)"
+        id: trivy_image
+        if: steps.gate.outputs.changed == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.image }}
+          format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
           exit-code: '1'
 
-      # Upload the report whether the scan passed or failed, so findings
-      # land in code scanning. Same two rules as the FS upload: always()
-      # for scheduling, and result values are words — never '0'/'1'.
+      # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
-        if: |
-          steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_image.result == 'success' || steps.trivy_image.result == '')
+        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
@@ -370,8 +346,7 @@ jobs:
 
       # ---- 7) Capture image digest ----
       - name: Capture image digest
-        # RepoDigests only exists after the push. Sign this exact digest so the
-        # signature can never point at a different image than the one shipped.
+        # Sign the exact pushed digest (RepoDigests exist only after push).
         id: digest
         if: steps.gate.outputs.changed == 'true' && success()
         run: |
@@ -383,24 +358,14 @@ jobs:
         if: steps.gate.outputs.changed == 'true'
         uses: sigstore/cosign-installer@v4.1.4
       - name: Sign image by digest
-        # Digest (not tag) so cosign can never sign a different image than
-        # intended, and to silence the tag-vs-digest warning
+        # Sign by digest (not tag) — exact image, no tag-vs-digest warning.
         if: steps.gate.outputs.changed == 'true'
         run: cosign sign --yes "${{ steps.digest.outputs.digest_ref }}"
 
-  # ==========================================
-  # Stage 3 — Fan-in: ALL lanes green → promote → GitOps
-  #
-  # Single job, single final push (atomic): merge develop into main,
-  # bump the changed services' image tags on the merged tree, push once.
-  #   - Runs only when every lane succeeded (any failure/skip of the
-  #     matrix job skips this job — no partial promotion)
-  #   - One push means main can never end up with new code but stale
-  #     image tags (or vice versa)
-  #   - Bumping on the merged tree keeps main == what is actually
-  #     deployed (the images were built from develop's HEAD)
-  #   - Merge conflict → merge step fails → nothing is pushed
-  # ==========================================
+  # Stage 3 — Fan-in: all lanes green → promote → GitOps.
+  # One job, one push (atomic): merge develop into main, bump tags on the
+  # merged tree, push. Any lane failure/skip skips this job; a merge
+  # conflict fails before the push.
   gitops-deploy:
     name: "Deploy: merge develop → main, bump tags → ArgoCD sync"
     needs: [secret-scan, detect-changes, service-pipeline]
@@ -427,8 +392,7 @@ jobs:
           echo "services=${services}" >> "$GITHUB_OUTPUT"
           echo "Bumping: ${services:-<none>}"
 
-      # 1) Promote the fully verified develop tree into main.
-      #    Conflict => step fails => the bump/push below never run.
+      # 1) Promote verified develop into main (conflict => fails => no push).
       - name: "Merge develop into main"
         if: steps.changed.outputs.services != ''
         run: |
@@ -438,8 +402,7 @@ jobs:
           git checkout -B main origin/main
           git merge origin/develop --no-edit -m "chore: promote verified develop into main"
 
-      # 2) Point the changed services at the built images (on the merged
-      #    tree), then commit + push main exactly once.
+      # 2) Bump changed services' image tags, commit + push main once.
       - name: "Bump image tags & push main (single push)"
         if: steps.changed.outputs.services != ''
         run: |
@@ -449,8 +412,7 @@ jobs:
               echo "no kubernetes-manifests entry for ${svc} — skipping"
               continue
             fi
-            # Indentation is not uniform across manifests, so anchor on
-            # any whitespace and the exact image name (end of line).
+            # Indentation varies across manifests — anchor on any whitespace + exact name.
             sed -i -E "s|^([[:space:]]+)image: ${svc}\$|\1image: ${{ steps.image.outputs.prefix }}/${svc}:${{ steps.image.outputs.tag }}|" "$manifest"
             echo "bumped ${manifest}"
           done
@@ -464,14 +426,11 @@ jobs:
             git commit -m "chore(deploy): bump service images to ${{ github.sha }}"
           fi
 
-          # No-op ("Everything up-to-date") when main already contains
-          # everything, e.g. on a re-run.
+          # No-op push when main is already up to date (re-run).
           git push origin main
 
-      # Optional explicit ArgoCD sync. If the Git repo is the source of
-      # truth, ArgoCD picks up the commits above on its own — this is a
-      # belt-and-suspenders trigger for when immediate sync is required.
-      # Needs: vars ARGOCD_SERVER, ARGOCD_APP; secret ARGOCD_AUTH_TOKEN.
+      # Optional explicit ArgoCD sync (belt-and-suspenders; Git is the source
+      # of truth). Needs vars ARGOCD_SERVER/ARGOCD_APP + secret ARGOCD_AUTH_TOKEN.
       - name: Resolve ArgoCD availability
         id: argocd
         run: |
