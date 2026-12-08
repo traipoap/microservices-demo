@@ -12,6 +12,11 @@ on:
       - 'skaffold.yaml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
+    inputs:
+      skip_vuln_gate:
+        description: 'Hotfix only: bypass the Trivy vulnerability gate (exit-code 0)'
+        type: boolean
+        default: false
 
 # One release run at a time per ref (don't cancel: in-flight releases
 # push distinct SHA tags, but serialize to keep GHCR traffic ordered).
@@ -94,10 +99,11 @@ jobs:
           severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
           vuln-type: 'os,library'
-          # TEMPORARY (release-flow test): bypass the block so the pipeline
-          # can run end-to-end. Scan/SARIF/upload still execute.
-          # Revert to '1' to enforce the gate on unfixed HIGH/CRITICAL.
-          exit-code: '0'
+          # Default: fail the build on HIGH/CRITICAL. The workflow_dispatch
+          # `skip_vuln_gate` input (hotfix/release-flow test only) forces
+          # exit-code 0; on non-dispatch events `inputs.skip_vuln_gate` is
+          # empty → '1'. (Replaces the earlier TEMPORARY hardcoded '0'.)
+          exit-code: ${{ inputs.skip_vuln_gate == true && '0' || '1' }}
           # Keep true: the gate must fail ONLY on unfixed HIGH/CRITICAL.
           # (false broadens the gate scan to ALL severities → it fails on
           # LOW/MEDIUM too, which is not what we want as a release gate)
