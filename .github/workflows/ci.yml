@@ -242,12 +242,14 @@ jobs:
         if: steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v8.1.0
         env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-        with:
-          args: >
-            -Dsonar.projectKey=traipoap_microservices-demo_fe1d3fb8-7b8c-4670-8d03-f6ae295e7558
-            -Dsonar.sources=src
+          SONAR_SCANNER_ARGS: '-Dproject.settings=./sonar-project.properties'
+
+      - uses: SonarSource/sonarqube-quality-gate-action@v1.2.1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   # ==========================================
   # Promote: develop -> main
