@@ -75,9 +75,9 @@ spec:
         env:
         - name: PORT
           value: "50051"
-        {{- if .Values.opentelemetryCollector.create }}
+        {{- if .Values.anotherOpentelemetryCollector.enable }}
         - name: COLLECTOR_SERVICE_ADDR
-          value: "{{ .Values.opentelemetryCollector.name }}:4317"
+          value: "{{ .Values.anotherOpentelemetryCollector.collectorAddr }}:4317"
         - name: OTEL_SERVICE_NAME
           value: "{{ .Values.paymentService.name }}"
         {{- end }}
@@ -152,8 +152,8 @@ spec:
   egress:
   - hosts:
     - istio-system/*
-    {{- if .Values.opentelemetryCollector.create }}
-    - ./{{ .Values.opentelemetryCollector.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    {{- if .Values.anotherOpentelemetryCollector.enable }}
+    - ./{{ .Values.anotherOpentelemetryCollector.collectorAddr }}
     {{- end }}
 {{- end }}
 {{- if .Values.authorizationPolicies.create }}

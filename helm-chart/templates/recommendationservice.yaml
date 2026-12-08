@@ -85,9 +85,9 @@ spec:
           value: "8080"
         - name: PRODUCT_CATALOG_SERVICE_ADDR
           value: "{{ .Values.productCatalogService.name }}:3550"
-        {{- if .Values.opentelemetryCollector.create }}
+        {{- if .Values.anotherOpentelemetryCollector.enable }}
         - name: COLLECTOR_SERVICE_ADDR
-          value: "{{ .Values.opentelemetryCollector.name }}:4317"
+          value: "{{ .Values.anotherOpentelemetryCollector.collectorAddr }}:4317"
         - name: OTEL_SERVICE_NAME
           value: "{{ .Values.recommendationService.name }}"
         {{- end }}
@@ -157,8 +157,8 @@ spec:
   - hosts:
     - istio-system/*
     - ./{{ .Values.productCatalogService.name }}.{{ .Release.Namespace }}.svc.cluster.local
-    {{- if .Values.opentelemetryCollector.create }}
-    - ./{{ .Values.opentelemetryCollector.name }}.{{ .Release.Namespace }}.svc.cluster.local
+    {{- if .Values.anotherOpentelemetryCollector.enable }}
+    - ./{{ .Values.anotherOpentelemetryCollector.collectorAddr }}
     {{- end }}
 {{- end }}
 {{- if .Values.authorizationPolicies.create }}
