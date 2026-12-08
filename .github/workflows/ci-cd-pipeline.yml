@@ -251,7 +251,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/trivy
-          key: trivy-db-${{ github.sha }}
+          # Per-lane key so 12 parallel lanes don't race on saving the
+          # same cache entry; restore still falls back to the newest
+          # trivy-db-* entry (rolling cache pattern).
+          key: trivy-db-${{ matrix.service }}-${{ github.sha }}
           restore-keys: |
             trivy-db-
 
@@ -270,7 +273,7 @@ jobs:
           exit-code: '1'
 
       - name: "Show Trivy image scan result"
-        id: trivy_image_result
+        id: trivy_fs_result
         if: always() && steps.gate.outputs.changed == 'true'
         run: |
           echo "result=${{ steps.trivy_fs.result }}" >> "$GITHUB_OUTPUT"
