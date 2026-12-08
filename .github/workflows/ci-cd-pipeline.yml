@@ -153,9 +153,11 @@ jobs:
       # Per-leg gate: skipped when this service is not in the changed
       # list, which leaves steps.gate.outputs.changed empty and skips
       # every subsequent step in this leg (unchanged = keep old image).
+      # Note: no service name in the fixed list is a substring of another,
+      # so a plain contains() over the space-separated list is exact.
       - name: "Gate: service changed?"
         id: gate
-        if: contains(' ' + needs.detect-changes.outputs.changed_services + ' ', ' ' + matrix.service + ' ')
+        if: contains(needs.detect-changes.outputs.changed_services, matrix.service)
         run: echo "changed=true" >> "$GITHUB_OUTPUT"
 
       # ---- Toolchain — only what this lane needs ----
@@ -304,89 +306,3 @@ jobs:
       - name: "Push verified image"
         if: steps.gate.outputs.changed == 'true'
         run: docker push "${{ steps.image.outputs.image }}"
-
-  # ==========================================
-  # Stage 3 — Fan-in: ALL lanes green → GitOps
-  #
-  # Bumps the changed services' image tags in kubernetes-manifests/ on
-  # main (single commit), then ArgoCD syncs. If ANY lane failed, this
-  # job is skipped — no partial deploys. If no service changed, the
-  # matrix job is fully skipped and this job skips with it.
-  # ==========================================
-  gitops-deploy:
-    name: "Deploy: bump image tags → ArgoCD sync"
-    needs: [secret-scan, detect-changes, service-pipeline]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Resolve image reference
-        id: image
-        run: |
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          echo "prefix=${REGISTRY}/${owner}" >> "$GITHUB_OUTPUT"
-          echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-
-      - name: List services to bump
-        id: changed
-        run: |
-          services="${{ needs.detect-changes.outputs.changed_services }}"
-          echo "services=${services}" >> "$GITHUB_OUTPUT"
-          echo "Bumping: ${services:-<none>}"
-
-      # Work on main so ArgoCD's source branch is the one that changes.
-      - name: "Bump manifests on main (single commit)"
-        if: steps.changed.outputs.services != ''
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git checkout -B main origin/main
-
-          for svc in ${{ steps.changed.outputs.services }}; do
-            manifest="kubernetes-manifests/${svc}.yaml"
-            if [ ! -f "$manifest" ]; then
-              echo "no kubernetes-manifests entry for ${svc} — skipping"
-              continue
-            fi
-            # Indentation is not uniform across manifests, so anchor on
-            # any whitespace and the exact image name (end of line).
-            sed -i -E "s|^([[:space:]]+)image: ${svc}\$|\1image: ${{ steps.image.outputs.prefix }}/${svc}:${{ steps.image.outputs.tag }}|" "$manifest"
-            echo "bumped ${manifest}"
-          done
-
-          if git diff --quiet; then
-            echo "manifests already up to date — nothing to commit"
-            exit 0
-          fi
-          git add kubernetes-manifests/
-          git commit -m "chore(deploy): bump service images to ${{ github.sha }}"
-          git push origin main
-
-      # Optional explicit ArgoCD sync. If the Git repo is the source of
-      # truth, ArgoCD picks up the commit above on its own — this is a
-      # belt-and-suspenders trigger for when immediate sync is required.
-      # Needs: vars ARGOCD_SERVER, ARGOCD_APP; secret ARGOCD_AUTH_TOKEN.
-      - name: Resolve ArgoCD availability
-        id: argocd
-        run: |
-          if [ -n "${{ secrets.ARGCD_AUTH_TOKEN }}" ] && [ -n "${{ vars.ARGCD_SERVER }}" ] && [ -n "${{ vars.ARGCD_APP }}" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: "Trigger ArgoCD sync"
-        if: steps.argocd.outputs.enabled == 'true'
-        run: |
-          token=$(curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/session" \
-            -d "{\"username\":\"admin\",\"password\":\"${{ secrets.ARGCD_AUTH_TOKEN }}\"}" \
-            | sed -E 's/.*"token":"([^"]+)".*/\1/')
-          curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/app/${{ vars.ARGCD_APP }}/sync" \
-            -H "Authorization: Bearer ${token}" \
-            -d '{"revision":"","strategy":{"type":"Apply","force":true}}'
