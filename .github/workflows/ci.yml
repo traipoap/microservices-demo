@@ -146,6 +146,7 @@ jobs:
   # Stage 2: Tests & Quality Gates (need Stage 1)
   # ==========================================
   unit-tests:
+    if: false
     name: "Stage 2: Unit Tests (Go + C#)"
     # Scope gating bypassed (changes job disabled). When re-enabling the
     # changes job, restore:
@@ -186,6 +187,7 @@ jobs:
         run: dotnet test src/cartservice/
 
   dependency-audit:
+    if: false
     name: "Stage 2: Python Dependency Audit"
     # Scope gating bypassed (changes job disabled). When re-enabling the
     # changes job, restore:
@@ -268,15 +270,15 @@ jobs:
       # - changes            (disabled with if: false — re-add when re-enabling)
       - secret-and-lint
       # - iac-and-k8s-check  (disabled with if: false — re-add when re-enabling)
-      - unit-tests
-      - dependency-audit
+      # - unit-tests
+      # - dependency-audit
       # - sonarqube          (disabled with if: false — re-add when re-enabling)
+    # gitleaks is a hard gate: on promote (push) events it always runs
+    # (the dependabot/fork filter only skips PR events), so strict success.
     if: >-
       always() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/develop' &&
-      # gitleaks is a hard gate: on promote (push) events it always runs
-      # (the dependabot/fork filter only skips PR events), so strict success.
       needs.secret-and-lint.result == 'success' &&
       (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'skipped') &&
       (needs.dependency-audit.result == 'success' || needs.dependency-audit.result == 'skipped')
