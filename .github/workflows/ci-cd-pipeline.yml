@@ -346,8 +346,8 @@ jobs:
       # before the expression is evaluated. NOTE: `continue-on-error` alone
       # does NOT help — it only masks THIS step's own failure, it does not
       # schedule the step after a previous failure.
-      - name: "Upload SARIF (image) to code scanning"
-        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
+      - name: "Upload SARIF to code scanning"
+        if: always() && steps.gate.outputs.changed == 'true'
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
