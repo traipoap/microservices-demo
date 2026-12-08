@@ -72,13 +72,13 @@ jobs:
     # When re-enabling: remove `if: false`, restore the dependabot/fork
     # filter below, and add the job back to the Stage 2 jobs' and
     # promote-to-main's needs (commented-out lines there).
-    if: false
-    # if: >-
-    #   github.event_name != 'pull_request' ||
-    #   (
-    #     github.event.pull_request.user.login != 'dependabot[bot]' &&
-    #     github.event.pull_request.head.repo.full_name == github.repository
-    #   )
+    # if: false
+    if: >-
+      github.event_name != 'pull_request' ||
+      (
+        github.event.pull_request.user.login != 'dependabot[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
