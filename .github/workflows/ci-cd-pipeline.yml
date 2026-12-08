@@ -217,16 +217,6 @@ jobs:
       # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
       # `trivy fs` covers the Dockerfile misconfig too. Version pinned to
       # match the image scan. Table step = log, SARIF step = gate + upload.
-      - name: Cache Trivy DB
-        if: steps.gate.outputs.changed == 'true'
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/trivy
-          # Per-lane key (12 parallel lanes share the restore prefix).
-          key: trivy-db-${{ matrix.service }}-${{ github.sha }}
-          restore-keys: |
-            trivy-db-
-
       - name: "Trivy FS scan — table (log)"
         # Informational only: exit-code 0 so the findings table always shows
         # in the log; the SARIF step below is the gate.
