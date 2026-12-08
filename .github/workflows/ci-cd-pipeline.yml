@@ -302,12 +302,13 @@ jobs:
 
       # Upload the report whether the scan passed or failed, so findings
       # land in code scanning.
-      # `always()` is REQUIRED: without it GitHub skips the step as soon as
-      # the previous step (Trivy) fails, so `result == 'failure'` alone
-      # never runs (documented gotcha — the implicit gate short-circuits
-      # before the expression is evaluated).
+      # `always()` is REQUIRED: without it GitHub skips this step as soon as
+      # the previous step (Trivy) fails — the implicit gate short-circuits
+      # before the expression is evaluated. NOTE: `continue-on-error` alone
+      # does NOT help — it only masks THIS step's own failure, it does not
+      # schedule the step after a previous failure.
       - name: "Upload SARIF to code scanning"
-        if: steps.gate.outputs.changed == 'true'
+        if: always() && steps.gate.outputs.changed == 'true'
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
