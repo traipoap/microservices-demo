@@ -272,13 +272,6 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
 
-      - name: "Show Trivy fs scan result"
-        id: trivy_fs_result
-        if: always() && steps.gate.outputs.changed == 'true'
-        run: |
-          echo "result=${{ steps.trivy_fs.result }}" >> "$GITHUB_OUTPUT"
-          echo "Trivy image scan result: ${{ steps.trivy_fs.result }}"
-
       # Upload right after the scan, in its own category so dependency
       # (lockfile) findings stay separate from the image-scan report
       # (trivy-<service>).
@@ -295,7 +288,7 @@ jobs:
         if: |
           always() &&
           steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure')
+          (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == '')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
@@ -358,18 +351,6 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
 
-      # Capture the scan result into a step output (+ echo it to the log)
-      # so it is visible in BOTH the pass and fail cases. `always()` is
-      # required here — without it this step is skipped exactly when
-      # trivy_image.result == 'failure', which is when you want to see it.
-      # Later steps can now read steps.trivy_image_result.outputs.result.
-      - name: "Show Trivy image scan result"
-        id: trivy_image_result
-        if: always() && steps.gate.outputs.changed == 'true'
-        run: |
-          echo "result=${{ steps.trivy_image.result }}" >> "$GITHUB_OUTPUT"
-          echo "Trivy image scan result: ${{ steps.trivy_image.result }}"
-
       # Upload the report whether the scan passed or failed, so findings
       # land in code scanning. Same two rules as the FS upload: always()
       # for scheduling, and result values are words — never '0'/'1'.
@@ -377,7 +358,7 @@ jobs:
         if: |
           always() &&
           steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
+          (steps.trivy_image.result == 'success' || steps.trivy_image.result == '')
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
