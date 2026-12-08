@@ -53,7 +53,7 @@ jobs:
             context: src/currencyservice
           - service: emailservice
             context: src/emailservice
-          - service: frontend
+          - service: frontend-demo
             context: src/frontend
           - service: paymentservice
             context: src/paymentservice
