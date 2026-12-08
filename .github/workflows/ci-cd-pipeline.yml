@@ -276,7 +276,7 @@ jobs:
       # the result check keeps it from running when the scan was SKIPPED
       # (e.g. an earlier step failed and the SARIF file doesn't exist).
       - name: "Upload SARIF (FS dependencies) to code scanning"
-        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure')
+        if: always() && steps.gate.outputs.changed == 'true'
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
