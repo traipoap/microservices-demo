@@ -271,14 +271,21 @@ jobs:
 
       # Upload right after the scan, in its own category so dependency
       # (lockfile) findings stay separate from the image-scan report
-      # (trivy-<service>). `always()` is required so this still runs when
-      # the scan FAILS (findings are exactly what we want uploaded then);
-      # the result check keeps it from running when the scan was SKIPPED
-      # (e.g. an earlier step failed and the SARIF file doesn't exist).
+      # (trivy-<service>).
+      # TWO independent rules, BOTH required:
+      #   1. `always()` — without it GitHub's implicit gate ("all previous
+      #      steps must have succeeded") skips this step the moment the scan
+      #      fails, before the expression is even evaluated.
+      #   2. `steps.*.result` is a WORD — 'success' | 'failure' | 'skipped'
+      #      | 'cancelled'. It is NEVER a numeric exit code, so
+      #      `result == '0'` / `== '1'` can never be true. (The result check
+      #      also keeps the upload from running when the scan was skipped —
+      #      then the SARIF file doesn't exist.)
       - name: "Upload SARIF (FS dependencies) to code scanning"
         if: |
+          always() &&
           steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_fs.result == '0' || steps.trivy_fs.result == '1')
+          (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
@@ -342,16 +349,13 @@ jobs:
           exit-code: '1'
 
       # Upload the report whether the scan passed or failed, so findings
-      # land in code scanning.
-      # `always()` is REQUIRED: without it GitHub skips this step as soon as
-      # the previous step (Trivy) fails — the implicit gate short-circuits
-      # before the expression is evaluated. NOTE: `continue-on-error` alone
-      # does NOT help — it only masks THIS step's own failure, it does not
-      # schedule the step after a previous failure.
-      - name: "Upload SARIF to code scanning"
+      # land in code scanning. Same two rules as the FS upload: always()
+      # for scheduling, and result values are words — never '0'/'1'.
+      - name: "Upload SARIF (image) to code scanning"
         if: |
+          always() &&
           steps.gate.outputs.changed == 'true' &&
-          (steps.trivy_image.result == '0' || steps.trivy_image.result == '1')
+          (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
