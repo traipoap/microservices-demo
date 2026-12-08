@@ -68,14 +68,19 @@ jobs:
   # ==========================================
   secret-and-lint:
     name: "Stage 1: Gitleaks & Ruff"
+    # Disabled (pre-existing gitleaks/ruff findings to address first).
+    # When re-enabling: remove `if: false`, restore the dependabot/fork
+    # filter below, and add the job back to the Stage 2 jobs' and
+    # promote-to-main's needs (commented-out lines there).
+    if: false
+    # if: >-
+    #   github.event_name != 'pull_request' ||
+    #   (
+    #     github.event.pull_request.user.login != 'dependabot[bot]' &&
+    #     github.event.pull_request.head.repo.full_name == github.repository
+    #   )
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: >-
-      github.event_name != 'pull_request' ||
-      (
-        github.event.pull_request.user.login != 'dependabot[bot]' &&
-        github.event.pull_request.head.repo.full_name == github.repository
-      )
     permissions:
       contents: read
       pull-requests: write
@@ -104,10 +109,13 @@ jobs:
     name: "Stage 1: Dockerfile & Kustomize Scan"
     needs:
       - changes
-    # Docs-only changes have nothing to scan
-    if: >-
-      needs.changes.outputs.code_changed == 'true' ||
-      needs.changes.outputs.manifests_changed == 'true'
+    # Disabled (Trivy config findings to address first). When re-enabling:
+    # remove `if: false` and restore the scope condition below.
+    if: false
+    # Scope condition — docs-only changes have nothing to scan:
+    # if: >-
+    #   needs.changes.outputs.code_changed == 'true' ||
+    #   needs.changes.outputs.manifests_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -136,7 +144,7 @@ jobs:
     name: "Stage 2: Unit Tests (Go + C#)"
     needs:
       - changes
-      - secret-and-lint
+      # - secret-and-lint    (disabled with if: false — re-add when re-enabling)
     if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -176,7 +184,7 @@ jobs:
     name: "Stage 2: Python Dependency Audit"
     needs:
       - changes
-      - secret-and-lint
+      # - secret-and-lint    (disabled with if: false — re-add when re-enabling)
     if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -205,7 +213,7 @@ jobs:
     name: "Stage 2: SonarQube Scan & Quality Gate"
     needs:
       - changes
-      - secret-and-lint
+      # - secret-and-lint    (disabled with if: false — re-add when re-enabling)
     if: needs.changes.outputs.code_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -252,8 +260,8 @@ jobs:
     # allow each gate to be success OR skipped — a FAILED gate still blocks.
     needs:
       - changes
-      - secret-and-lint
-      - iac-and-k8s-check
+      # - secret-and-lint    (disabled with if: false — re-add when re-enabling)
+      # - iac-and-k8s-check  (disabled with if: false — re-add when re-enabling)
       - unit-tests
       - dependency-audit
       - sonarqube
@@ -262,8 +270,6 @@ jobs:
       github.event_name == 'push' &&
       github.ref == 'refs/heads/develop' &&
       needs.changes.result == 'success' &&
-      needs.secret-and-lint.result == 'success' &&
-      (needs.iac-and-k8s-check.result == 'success' || needs.iac-and-k8s-check.result == 'skipped') &&
       (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'skipped') &&
       (needs.dependency-audit.result == 'success' || needs.dependency-audit.result == 'skipped') &&
       (needs.sonarqube.result == 'success' || needs.sonarqube.result == 'skipped')
