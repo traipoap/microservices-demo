@@ -130,6 +130,7 @@ jobs:
       contents: read
       packages: write        # push verified images to GHCR
       security-events: write # upload SARIF to code scanning
+      id-token: write        # keyless cosign signing (sigstore OIDC)
     strategy:
       fail-fast: false
       matrix:
@@ -296,8 +297,12 @@ jobs:
 
       # Upload the report whether the scan passed or failed, so findings
       # land in code scanning.
+      # `always()` is REQUIRED: without it GitHub skips the step as soon as
+      # the previous step (Trivy) fails, so `result == 'failure'` alone
+      # never runs (documented gotcha — the implicit gate short-circuits
+      # before the expression is evaluated).
       - name: "Upload SARIF to code scanning"
-        if: steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
+        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
@@ -306,3 +311,23 @@ jobs:
       - name: "Push verified image"
         if: steps.gate.outputs.changed == 'true'
         run: docker push "${{ steps.image.outputs.image }}"
+
+      # ---- 7) Capture image digest ----
+      - name: Capture image digest
+        # RepoDigests only exists after the push. Sign this exact digest so the
+        # signature can never point at a different image than the one shipped.
+        id: digest
+        if: steps.gate.outputs.changed == 'true' && success()
+        run: |
+          REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.image.outputs.image }}")"
+          echo "digest_ref=$REF" >> "$GITHUB_OUTPUT"
+
+      # ---- 8) Sign image by digest ----
+      - name: Install cosign
+        if: steps.gate.outputs.changed == 'true'
+        uses: sigstore/cosign-installer@v4.1.4
+      - name: Sign image by digest
+        # Digest (not tag) so cosign can never sign a different image than
+        # intended, and to silence the tag-vs-digest warning
+        if: steps.gate.outputs.changed == 'true'
+        run: cosign sign --yes "${{ steps.digest.outputs.digest_ref }}"
