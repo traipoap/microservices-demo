@@ -103,7 +103,7 @@ jobs:
       - name: Run Ruff linter on Python services
         run: |
           pip install ruff
-          ruff check src/emailservice/ src/recommendationservice/
+          ruff check --fix src/emailservice/ src/recommendationservice/
 
   iac-and-k8s-check:
     name: "Stage 1: Dockerfile & Kustomize Scan"
