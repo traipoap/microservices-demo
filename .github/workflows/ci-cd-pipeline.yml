@@ -112,7 +112,7 @@ jobs:
   # fail-fast: false → a failing lane never blocks the others;
   # the Stage 3 fan-in decides all-or-nothing.
   # Lane order (matches the design):
-  #   Test → SonarQube (SAST) → Trivy FS (SCA) + Config (Dockerfile)
+  #   Test → SonarQube (SAST) → Trivy FS (SCA + misconfiguration)
   #   → Build candidate → Trivy Image + SARIF → Push verified image
   #
   # NOTE: `matrix` is not available in job-level `if`, and needs/steps
@@ -167,6 +167,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.27'
+          # Cache the module cache (keyed on go.sum) so `go test` skips
+          # re-downloading dependencies on every run.
+          cache: true
+          cache-dependency-path: src/${{ matrix.service }}/go.sum
 
       - name: Set up .NET
         if: steps.gate.outputs.changed == 'true' && matrix.service == 'cartservice'
@@ -175,6 +179,15 @@ jobs:
           DOTNET_INSTALL_DIR: './.dotnet'
         with:
           dotnet-version: '10.0'
+
+      - name: Cache NuGet packages
+        if: steps.gate.outputs.changed == 'true' && matrix.service == 'cartservice'
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/cartservice/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
 
       # ---- 1) Unit Test & Coverage ----
       # (Services without a test suite — Python/Node services and adservice —
@@ -224,25 +237,30 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-      # ---- 3) Trivy FS (SCA / vulns + secrets) & Dockerfile config scan ----
+      # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
+      # `trivy fs` scans the whole service directory INCLUDING the Dockerfile
+      # for misconfiguration — so the former separate `config` scan is folded
+      # in: one less scanner download + one less scan run per lane.
       # Scanner version pinned to match the image scan and release.yml.
-      - name: "Trivy FS scan (SCA)"
+      # Trivy DB cached across runs (unique key + prefix restore) so lanes
+      # after the first don't re-download the vulnerability DB.
+      - name: Cache Trivy DB
+        if: steps.gate.outputs.changed == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.sha }}
+          restore-keys: |
+            trivy-db-
+
+      - name: "Trivy FS scan (SCA + misconfiguration)"
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
           scan-type: fs
           scan-ref: src/${{ matrix.service }}
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-
-      - name: "Trivy config scan (Dockerfile)"
-        if: steps.gate.outputs.changed == 'true'
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          version: 'v0.77.0'
-          scan-type: config
-          scan-ref: src/${{ matrix.service }}/Dockerfile
+          scanners: vuln,misconfig,secret
           severity: CRITICAL,HIGH
           exit-code: '1'
 
@@ -278,8 +296,11 @@ jobs:
           push: false
           load: true
           tags: ${{ steps.image.outputs.image }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Per-service cache key (the default key is shared by all 12
+          # lanes) so each lane restores its own layers — including the
+          # base images — instead of re-pulling on every run.
+          cache-from: type=gha,key=build-${{ matrix.service }}
+          cache-to: type=gha,mode=max,key=build-${{ matrix.service }}
 
       # ---- 5) Trivy image scan + SARIF upload ----
       # exit-code 1 on CRITICAL/HIGH => lane fails BEFORE the push below,
