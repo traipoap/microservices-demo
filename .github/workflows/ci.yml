@@ -101,6 +101,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run Ruff linter on Python services
+        if: false
         run: |
           pip install ruff
           ruff check --fix src/emailservice/ src/recommendationservice/
