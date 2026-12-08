@@ -141,9 +141,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path:
-            - src/emailservice/requirements.txt
-            - src/recommendationservice/requirements.txt
+          cache-dependency-path: "src/emailservice/requirements.txt src/recommendationservice/requirements.txt"
 
       - name: Audit emailservice dependencies
         run: |
@@ -168,11 +166,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: SonarQube Scan & Quality Gate
-        # Step-level condition (not job-level) so a missing token skips the
-        # scan but still lets the job succeed — otherwise promote-to-main
+      - name: Resolve SonarQube availability
+        # `secrets` is not allowed in the `if` of a step that uses an
+        # action, so compute the flag in a run step instead. A missing
+        # token still lets the job succeed — otherwise promote-to-main
         # would be auto-skipped via needs propagation.
-        if: ${{ secrets.SONAR_TOKEN != '' }}
+        id: sonar
+        run: |
+          if [ -n "${{ secrets.SONAR_TOKEN }}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SonarQube Scan & Quality Gate
+        if: steps.sonar.outputs.enabled == 'true'
         uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
