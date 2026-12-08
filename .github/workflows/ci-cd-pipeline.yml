@@ -1,0 +1,383 @@
+name: "CI/CD Pipeline — Secure Build, Verified Push, GitOps Deploy"
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+    # Only code-affecting PR events; ignore closed/labeled etc.
+    types:
+      - opened
+      - synchronize
+      - reopened
+  push:
+    branches:
+      - develop
+
+# Serialize runs per branch so rapid pushes don't race; cancel superseded PR runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # ghcr package names must be lowercase — the owner is lowercased per job.
+  REGISTRY: ghcr.io
+
+jobs:
+  # ==========================================
+  # Stage 1 — Repo-level gates (run in parallel)
+  #
+  # Gitleaks is the hard fail-fast gate: a leaked secret fails this job,
+  # which auto-skips every Stage 2 lane. No service ever builds/pushes
+  # on a repo that failed the secret scan.
+  # ==========================================
+  secret-scan:
+    name: "Gate 1: Gitleaks Secret Scan (repo-wide)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Per-service change detection. Services with no changes skip their
+  # entire lane (keep using the previously pushed image).
+  detect-changes:
+    name: "Gate 2: Detect changed services"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      adservice_changed: ${{ steps.filter.outputs.adservice_changed }}
+      cartservice_changed: ${{ steps.filter.outputs.cartservice_changed }}
+      checkoutservice_changed: ${{ steps.filter.outputs.checkoutservice_changed }}
+      currencyservice_changed: ${{ steps.filter.outputs.currencyservice_changed }}
+      emailservice_changed: ${{ steps.filter.outputs.emailservice_changed }}
+      frontend_changed: ${{ steps.filter.outputs.frontend_changed }}
+      loadgenerator_changed: ${{ steps.filter.outputs.loadgenerator_changed }}
+      paymentservice_changed: ${{ steps.filter.outputs.paymentservice_changed }}
+      productcatalogservice_changed: ${{ steps.filter.outputs.productcatalogservice_changed }}
+      recommendationservice_changed: ${{ steps.filter.outputs.recommendationservice_changed }}
+      shippingservice_changed: ${{ steps.filter.outputs.shippingservice_changed }}
+      shoppingassistantservice_changed: ${{ steps.filter.outputs.shoppingassistantservice_changed }}
+      any_service_changed: ${{ steps.filter.outputs.any_service_changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Path filters
+        uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            adservice_changed:
+              - 'src/adservice/**'
+            cartservice_changed:
+              - 'src/cartservice/**'
+            checkoutservice_changed:
+              - 'src/checkoutservice/**'
+            currencyservice_changed:
+              - 'src/currencyservice/**'
+            emailservice_changed:
+              - 'src/emailservice/**'
+            frontend_changed:
+              - 'src/frontend/**'
+            loadgenerator_changed:
+              - 'src/loadgenerator/**'
+            paymentservice_changed:
+              - 'src/paymentservice/**'
+            productcatalogservice_changed:
+              - 'src/productcatalogservice/**'
+            recommendationservice_changed:
+              - 'src/recommendationservice/**'
+            shippingservice_changed:
+              - 'src/shippingservice/**'
+            shoppingassistantservice_changed:
+              - 'src/shoppingassistantservice/**'
+            any_service_changed:
+              - 'src/**'
+
+  # ==========================================
+  # Stage 2 — one parallel lane per changed service
+  # fail-fast: false → a failing lane never blocks the others;
+  # the Stage 3 fan-in decides all-or-nothing.
+  # Lane order (matches the design):
+  #   Test → SonarQube (SAST) → Trivy FS (SCA) + Config (Dockerfile)
+  #   → Build candidate → Trivy Image + SARIF → Push verified image
+  # ==========================================
+  service-pipeline:
+    name: "Lane: ${{ matrix.service }}"
+    needs: [secret-scan, detect-changes]
+    if: needs.detect-changes.outputs.${{ matrix.service }}_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write        # push verified images to GHCR
+      security-events: write # upload SARIF to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - adservice
+          - cartservice
+          - checkoutservice
+          - currencyservice
+          - emailservice
+          - frontend
+          - loadgenerator
+          - paymentservice
+          - productcatalogservice
+          - recommendationservice
+          - shippingservice
+          - shoppingassistantservice
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # ---- Toolchain — only what this lane needs ----
+      - name: Set up Go
+        if: contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+
+      - name: Set up .NET
+        if: matrix.service == 'cartservice'
+        uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: './.dotnet'
+        with:
+          dotnet-version: '10.0'
+
+      # ---- 1) Unit Test & Coverage ----
+      # (Services without a test suite — Python/Node services and adservice —
+      # have no test step; their lane proceeds straight to SAST/SCA.)
+      - name: "Unit Test & Coverage (Go)"
+        if: contains('checkoutservice,frontend,productcatalogservice,shippingservice', matrix.service)
+        timeout-minutes: 10
+        run: |
+          cd "src/${{ matrix.service }}"
+          go test ./... -cover -covermode=atomic
+
+      - name: "Unit Test & Coverage (C#)"
+        if: matrix.service == 'cartservice'
+        timeout-minutes: 10
+        run: dotnet test src/cartservice/ --collect:"XPlat Code Coverage"
+
+      # ---- 2) SonarQube Scan & Quality Gate (SAST) ----
+      # `secrets` is not allowed in a step `if` that uses an action, so the
+      # flag is computed in a run step. Missing token => step skipped, lane
+      # still succeeds (same pattern as the SonarQube job in cicd-security.yml).
+      # Each lane uses its own SonarQube project:
+      # microservices-demo-<service> (create it in SonarQube, or enable
+      # automatic project creation).
+      - name: Resolve SonarQube availability
+        id: sonar
+        run: |
+          if [ -n "${{ secrets.SONAR_TOKEN }}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SonarQube Scan (SAST)
+        if: steps.sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v8.1.0
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_SCANNER_ARGS: '-DprojectKey=microservices-demo-${{ matrix.service }} -Dproject.settings=./sonar-project.properties'
+
+      - name: SonarQube Quality Gate
+        if: steps.sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-quality-gate-action@v1.2.1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      # ---- 3) Trivy FS (SCA / vulns + secrets) & Dockerfile config scan ----
+      # Scanner version pinned to match the image scan and release.yml.
+      - name: "Trivy FS scan (SCA)"
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: fs
+          scan-ref: src/${{ matrix.service }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      - name: "Trivy config scan (Dockerfile)"
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: config
+          scan-ref: src/${{ matrix.service }}/Dockerfile
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      # ---- 4) Build candidate image ----
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image reference
+        id: image
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          image="${REGISTRY}/${owner}/${{ matrix.service }}:${GITHUB_SHA}"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
+      # Build once, load into the local daemon so the image scan inspects
+      # the exact bytes that get pushed.
+      - name: "Build candidate image (local load)"
+        uses: docker/build-push-action@v6
+        with:
+          context: src/${{ matrix.service }}
+          file: src/${{ matrix.service }}/Dockerfile
+          push: false
+          load: true
+          tags: ${{ steps.image.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ---- 5) Trivy image scan + SARIF upload ----
+      # exit-code 1 on CRITICAL/HIGH => lane fails BEFORE the push below,
+      # so an unverified image can never reach the registry.
+      - name: "Trivy image scan"
+        id: trivy_image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: image
+          image-ref: ${{ steps.image.outputs.image }}
+          format: sarif
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      # Upload the report whether the scan passed or failed, so findings
+      # land in code scanning.
+      - name: "Upload SARIF to code scanning"
+        if: steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-results.sarif
+
+      # ---- 6) Push verified image ----
+      - name: "Push verified image"
+        run: docker push "${{ steps.image.outputs.image }}"
+
+  # ==========================================
+  # Stage 3 — Fan-in: ALL lanes green → GitOps
+  #
+  # Bumps the changed services' image tags in kubernetes-manifests/ on
+  # main (single commit), then ArgoCD syncs. If ANY lane failed, this
+  # job is skipped — no partial deploys. If no service changed, the
+  # matrix job is fully skipped and this job skips with it.
+  # ==========================================
+  gitops-deploy:
+    name: "Deploy: bump image tags → ArgoCD sync"
+    needs: [secret-scan, detect-changes, service-pipeline]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve image reference
+        id: image
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "prefix=${REGISTRY}/${owner}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: List services to bump
+        id: changed
+        run: |
+          services=""
+          for svc in \
+            adservice cartservice checkoutservice currencyservice emailservice \
+            frontend loadgenerator paymentservice productcatalogservice \
+            recommendationservice shippingservice shoppingassistantservice; do
+            if [ "${{ needs.detect-changes.outputs.${svc}_changed }}" = "true" ]; then
+              services="${services} ${svc}"
+            fi
+          done
+          echo "services=${services# }" >> "$GITHUB_OUTPUT"
+          echo "Bumping: ${services:-<none>}"
+
+      # Work on main so ArgoCD's source branch is the one that changes.
+      - name: "Bump manifests on main (single commit)"
+        if: steps.changed.outputs.services != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+
+          for svc in ${{ steps.changed.outputs.services }}; do
+            manifest="kubernetes-manifests/${svc}.yaml"
+            if [ ! -f "$manifest" ]; then
+              echo "no kubernetes-manifests entry for ${svc} — skipping"
+              continue
+            fi
+            # Indentation is not uniform across manifests, so anchor on
+            # any whitespace and the exact image name (end of line).
+            sed -i -E "s|^([[:space:]]+)image: ${svc}\$|\1image: ${{ steps.image.outputs.prefix }}/${svc}:${{ steps.image.outputs.tag }}|" "$manifest"
+            echo "bumped ${manifest}"
+          done
+
+          if git diff --quiet; then
+            echo "manifests already up to date — nothing to commit"
+            exit 0
+          fi
+          git add kubernetes-manifests/
+          git commit -m "chore(deploy): bump service images to ${{ github.sha }}"
+          git push origin main
+
+      # Optional explicit ArgoCD sync. If the Git repo is the source of
+      # truth, ArgoCD picks up the commit above on its own — this is a
+      # belt-and-suspenders trigger for when immediate sync is required.
+      # Needs: vars ARGOCD_SERVER, ARGOCD_APP; secret ARGOCD_AUTH_TOKEN.
+      - name: Resolve ArgoCD availability
+        id: argocd
+        run: |
+          if [ -n "${{ secrets.ARGCD_AUTH_TOKEN }}" ] && [ -n "${{ vars.ARGCD_SERVER }}" ] && [ -n "${{ vars.ARGCD_APP }}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "Trigger ArgoCD sync"
+        if: steps.argocd.outputs.enabled == 'true'
+        run: |
+          token=$(curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/session" \
+            -d "{\"username\":\"admin\",\"password\":\"${{ secrets.ARGCD_AUTH_TOKEN }}\"}" \
+            | sed -E 's/.*"token":"([^"]+)".*/\1/')
+          curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/app/${{ vars.ARGCD_APP }}/sync" \
+            -H "Authorization: Bearer ${token}" \
+            -d '{"revision":"","strategy":{"type":"Apply","force":true}}'
