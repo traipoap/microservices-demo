@@ -299,6 +299,12 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
 
+      - name: Normalize SARIF category (main image)
+        if: (success() || failure()) && hashFiles('trivy-results.sarif') != ''
+        run: |
+          jq 'del(.runs[].automationDetails.id)' trivy-results.sarif > trivy-results.sarif.tmp
+          mv trivy-results.sarif.tmp trivy-results.sarif
+
       # Upload the report whether the scan passed or failed, so findings
       # land in code scanning.
       # `always()` is REQUIRED: without it GitHub skips the step as soon as
@@ -309,6 +315,7 @@ jobs:
         if: |
           always() && steps.gate.outputs.changed == 'true' &&
             (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure')
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-results.sarif
@@ -338,3 +345,106 @@ jobs:
         # intended, and to silence the tag-vs-digest warning
         if: steps.gate.outputs.changed == 'true'
         run: cosign sign --yes "${{ steps.digest.outputs.digest_ref }}"
+
+  # ==========================================
+  # Stage 3 — Fan-in: ALL lanes green → promote → GitOps
+  #
+  # Single job, single final push (atomic): merge develop into main,
+  # bump the changed services' image tags on the merged tree, push once.
+  #   - Runs only when every lane succeeded (any failure/skip of the
+  #     matrix job skips this job — no partial promotion)
+  #   - One push means main can never end up with new code but stale
+  #     image tags (or vice versa)
+  #   - Bumping on the merged tree keeps main == what is actually
+  #     deployed (the images were built from develop's HEAD)
+  #   - Merge conflict → merge step fails → nothing is pushed
+  # ==========================================
+  gitops-deploy:
+    name: "Deploy: merge develop → main, bump tags → ArgoCD sync"
+    needs: [secret-scan, detect-changes, service-pipeline]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve image reference
+        id: image
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "prefix=${REGISTRY}/${owner}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: List services to bump
+        id: changed
+        run: |
+          services="${{ needs.detect-changes.outputs.changed_services }}"
+          echo "services=${services}" >> "$GITHUB_OUTPUT"
+          echo "Bumping: ${services:-<none>}"
+
+      # 1) Promote the fully verified develop tree into main.
+      #    Conflict => step fails => the bump/push below never run.
+      - name: "Merge develop into main"
+        if: steps.changed.outputs.services != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main develop
+          git checkout -B main origin/main
+          git merge origin/develop --no-edit -m "chore: promote verified develop into main"
+
+      # 2) Point the changed services at the built images (on the merged
+      #    tree), then commit + push main exactly once.
+      - name: "Bump image tags & push main (single push)"
+        if: steps.changed.outputs.services != ''
+        run: |
+          for svc in ${{ steps.changed.outputs.services }}; do
+            manifest="kubernetes-manifests/${svc}.yaml"
+            if [ ! -f "$manifest" ]; then
+              echo "no kubernetes-manifests entry for ${svc} — skipping"
+              continue
+            fi
+            # Indentation is not uniform across manifests, so anchor on
+            # any whitespace and the exact image name (end of line).
+            sed -i -E "s|^([[:space:]]+)image: ${svc}\$|\1image: ${{ steps.image.outputs.prefix }}/${svc}:${{ steps.image.outputs.tag }}|" "$manifest"
+            echo "bumped ${manifest}"
+          done
+
+          if git diff --quiet; then
+            echo "manifests already up to date — no tag commit"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add kubernetes-manifests/
+            git commit -m "chore(deploy): bump service images to ${{ github.sha }}"
+          fi
+
+          # No-op ("Everything up-to-date") when main already contains
+          # everything, e.g. on a re-run.
+          git push origin main
+
+      # Optional explicit ArgoCD sync. If the Git repo is the source of
+      # truth, ArgoCD picks up the commits above on its own — this is a
+      # belt-and-suspenders trigger for when immediate sync is required.
+      # Needs: vars ARGOCD_SERVER, ARGOCD_APP; secret ARGOCD_AUTH_TOKEN.
+      - name: Resolve ArgoCD availability
+        id: argocd
+        run: |
+          if [ -n "${{ secrets.ARGCD_AUTH_TOKEN }}" ] && [ -n "${{ vars.ARGCD_SERVER }}" ] && [ -n "${{ vars.ARGCD_APP }}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "Trigger ArgoCD sync"
+        if: steps.argocd.outputs.enabled == 'true'
+        run: |
+          token=$(curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/session" \
+            -d "{\"username\":\"admin\",\"password\":\"${{ secrets.ARGCD_AUTH_TOKEN }}\"}" \
+            | sed -E 's/.*"token":"([^"]+)".*/\1/')
+          curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/app/${{ vars.ARGCD_APP }}/sync" \
+            -H "Authorization: Bearer ${token}" \
+            -d '{"revision":"","strategy":{"type":"Apply","force":true}}'
