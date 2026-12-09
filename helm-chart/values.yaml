@@ -15,11 +15,11 @@
 # Default values for onlineboutique.
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
-
-images:
-  repository: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo
-  # Overrides the image tag whose default is the chart appVersion.
-  tag: ""
+#
+# Each service has its own image (repository + tag), so tags can be updated
+# independently per service — e.g. by the CI pipeline (git bump) or by the
+# ArgoCD Image Updater (per-image values paths like adService.image.tag).
+# An empty tag defaults to the chart appVersion.
 
 serviceAccounts:
   # Specifies whether service accounts should be created.
@@ -67,6 +67,9 @@ securityContext:
 adService:
   create: true
   name: adservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/adservice
+    tag: ""
   resources:
     requests:
       cpu: 200m
@@ -78,6 +81,9 @@ adService:
 cartService:
   create: true
   name: cartservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/cartservice
+    tag: ""
   resources:
     requests:
       cpu: 200m
@@ -89,6 +95,9 @@ cartService:
 checkoutService:
   create: true
   name: checkoutservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/checkoutservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -100,6 +109,9 @@ checkoutService:
 currencyService:
   create: true
   name: currencyservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/currencyservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -111,6 +123,9 @@ currencyService:
 emailService:
   create: true
   name: emailservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/emailservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -122,6 +137,9 @@ emailService:
 frontend:
   create: true
   name: frontend
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/frontend
+    tag: ""
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
@@ -147,6 +165,9 @@ frontend:
 loadGenerator:
   create: true
   name: loadgenerator
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/loadgenerator
+    tag: ""
   checkFrontendInitContainer: true
   resources:
     requests:
@@ -159,6 +180,9 @@ loadGenerator:
 paymentService:
   create: true
   name: paymentservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/paymentservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -170,6 +194,9 @@ paymentService:
 productCatalogService:
   create: true
   name: productcatalogservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/productcatalogservice
+    tag: ""
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
@@ -183,6 +210,9 @@ productCatalogService:
 recommendationService:
   create: true
   name: recommendationservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/recommendationservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -194,6 +224,9 @@ recommendationService:
 shippingService:
   create: true
   name: shippingservice
+  image:
+    repository: ghcr.io/traipoap/microservices-demo/shippingservice
+    tag: ""
   resources:
     requests:
       cpu: 100m
@@ -209,8 +242,12 @@ cartDatabase:
   inClusterRedis:
     create: true
     name: redis-cart
-    # Uses the public redis image from Docker Hub, otherwise will use the images.repository.
+    # Uses the public redis image from Docker Hub, otherwise the private
+    # mirror configured below.
     publicRepository: true
+    image:
+      repository: ghcr.io/traipoap/microservices-demo/redis
+      tag: alpine
   externalRedisTlsOrigination:
     enable: false
     name: exernal-redis-tls-origination

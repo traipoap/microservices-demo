@@ -73,7 +73,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: {{ .Values.images.repository }}/{{ .Values.cartService.name }}:{{ .Values.images.tag | default .Chart.AppVersion }}
+        image: {{ .Values.cartService.image.repository }}:{{ .Values.cartService.image.tag | default .Chart.AppVersion }}
         ports:
         - containerPort: 7070
         env:
@@ -254,7 +254,7 @@ spec:
         {{- if .Values.cartDatabase.inClusterRedis.publicRepository }}
         image: redis:alpine@sha256:8096655e437712b07503796fb64d81359256cfcff0ab29d95a7da72863786efb
         {{- else }}
-        image: {{ .Values.images.repository }}/redis:alpine
+        image: {{ .Values.cartDatabase.inClusterRedis.image.repository }}:{{ .Values.cartDatabase.inClusterRedis.image.tag }}
         {{- end }}
         ports:
         - containerPort: 6379
