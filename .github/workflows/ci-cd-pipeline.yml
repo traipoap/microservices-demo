@@ -402,8 +402,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # fetch-depth: 0 is REQUIRED — the default shallow clone (depth 1) has
+      # no shared history between main and develop, so `git merge` fails with
+      # "refusing to merge unrelated histories".
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Resolve image reference
         id: image
