@@ -15,7 +15,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25@sha256:25872ce423ce85ce4998f8add762111cafba01acd22447fb776e30ec0b11938b AS builder
+FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -30,7 +30,7 @@ COPY package*.json ./
 
 RUN npm install --only=production
 
-FROM --platform=$BUILDPLATFORM sha256:9a02d613f3a6d99870f9a9dd74a8cd2fe7cd1e61ff8d0b44381464e26b8b8d0d
+FROM --platform=$BUILDPLATFORM alpine:3.25.0
 
 RUN apk add --no-cache nodejs
 
