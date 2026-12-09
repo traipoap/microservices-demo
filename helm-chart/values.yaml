@@ -68,7 +68,7 @@ adService:
   create: true
   name: adservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/adservice
+    repository: ghcr.io/traipoap/adservice
     tag: "0000000000000000000000000000000000000001"
   resources:
     requests:
@@ -82,7 +82,7 @@ cartService:
   create: true
   name: cartservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/cartservice
+    repository: ghcr.io/traipoap/cartservice
     tag: "latest"
   resources:
     requests:
@@ -96,7 +96,7 @@ checkoutService:
   create: true
   name: checkoutservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/checkoutservice
+    repository: ghcr.io/traipoap/checkoutservice
     tag: "latest"
   resources:
     requests:
@@ -110,7 +110,7 @@ currencyService:
   create: true
   name: currencyservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/currencyservice
+    repository: ghcr.io/traipoap/currencyservice
     tag: "latest"
   resources:
     requests:
@@ -124,7 +124,7 @@ emailService:
   create: true
   name: emailservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/emailservice
+    repository: ghcr.io/traipoap/emailservice
     tag: "latest"
   resources:
     requests:
@@ -138,7 +138,7 @@ frontend:
   create: true
   name: frontend
   image:
-    repository: ghcr.io/traipoap/microservices-demo/frontend
+    repository: ghcr.io/traipoap/frontend
     tag: "latest"
   externalService: true
   cymbalBranding: false
@@ -166,7 +166,7 @@ loadGenerator:
   create: true
   name: loadgenerator
   image:
-    repository: ghcr.io/traipoap/microservices-demo/loadgenerator
+    repository: ghcr.io/traipoap/loadgenerator
     tag: "latest"
   checkFrontendInitContainer: true
   resources:
@@ -181,7 +181,7 @@ paymentService:
   create: true
   name: paymentservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/paymentservice
+    repository: ghcr.io/traipoap/paymentservice
     tag: "latest"
   resources:
     requests:
@@ -195,7 +195,7 @@ productCatalogService:
   create: true
   name: productcatalogservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/productcatalogservice
+    repository: ghcr.io/traipoap/productcatalogservice
     tag: "latest"
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
@@ -211,7 +211,7 @@ recommendationService:
   create: true
   name: recommendationservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/recommendationservice
+    repository: ghcr.io/traipoap/recommendationservice
     tag: "latest"
   resources:
     requests:
@@ -225,7 +225,7 @@ shippingService:
   create: true
   name: shippingservice
   image:
-    repository: ghcr.io/traipoap/microservices-demo/shippingservice
+    repository: ghcr.io/traipoap/shippingservice
     tag: "latest"
   resources:
     requests:
@@ -246,7 +246,7 @@ cartDatabase:
     # mirror configured below.
     publicRepository: true
     image:
-      repository: ghcr.io/traipoap/microservices-demo/redis
+      repository: ghcr.io/traipoap/redis
       tag: alpine
   externalRedisTlsOrigination:
     enable: false
@@ -256,7 +256,7 @@ cartDatabase:
     certificate: ""
 
 # @TODO: This service is not currently available in Helm.
-# https://github.com/GoogleCloudPlatform/microservices-demo/tree/main/kustomize/components/shopping-assistant
+# https://github.com/GoogleCloudPlatform/tree/main/kustomize/components/shopping-assistant
 shoppingAssistantService:
   create: false
   name: shoppingassistantservice
