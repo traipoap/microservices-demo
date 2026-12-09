@@ -15,7 +15,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
+FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -30,7 +30,7 @@ COPY package*.json ./
 
 RUN npm install --only=production
 
-FROM --platform=$BUILDPLATFORM alpine:3.25.0
+FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 RUN apk add --no-cache nodejs
 
@@ -42,7 +42,15 @@ WORKDIR /usr/src/app
 
 COPY --from=builder --chown=app:app /usr/src/app/node_modules ./node_modules
 
-COPY --chown=app:app . .
+# Copy only the files the server needs at runtime — not the whole build
+# context. This keeps dev/build files (client.js, genproto.sh,
+# package-lock.json, local notes, etc.) out of the image.
+COPY --chown=app:app \
+    package.json \
+    server.js \
+    data/ \
+    proto/ \
+    ./
 
 USER app
 
