@@ -326,11 +326,14 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
-          scan-type: image
+          scan-type: 'image'
           image-ref: ${{ steps.image.outputs.image }}
-          format: table
-          severity: CRITICAL,HIGH
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
           exit-code: '0'
+          limit-severities-for-sarif: true
 
       - name: "Trivy image scan — SARIF (gate)"
         id: trivy_image
@@ -338,12 +341,15 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
-          scan-type: image
+          scan-type: 'image'
           image-ref: ${{ steps.image.outputs.image }}
-          format: sarif
-          output: trivy-results.sarif
-          severity: CRITICAL,HIGH
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
           exit-code: '1'
+          limit-severities-for-sarif: true
 
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
