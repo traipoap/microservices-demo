@@ -28,48 +28,39 @@ serviceAccounts:
   annotations: {}
   # Annotations to add only for the cartservice app. This allows to follow the least privilege principle where only cartservice needs to connect to external database for example via Workload Identity.
   annotationsOnlyForCartservice: false
-
 networkPolicies:
   # Specifies if the NetworkPolicies are created or not. If true, one fine granular NetworkPolicy per app is created.
   create: false
-
 sidecars:
   # Specifies if the Sidecars are created or not. If true, one fine granular Sidecar per app is created.
   create: false
-
 authorizationPolicies:
   # Specifies if the AuthorizationPolicies are created or not. If true, one fine granular AuthorizationPolicy per app is created.
   create: false
-
 opentelemetryCollector:
   create: false
   name: opentelemetrycollector
   # Specifies the project id for the otel collector. If set as "PROJECT_ID" (default value), an initContainer will automatically retrieve the project id value from the metadata server.
   projectId: "PROJECT_ID"
-
 anotherOpentelemetryCollector:
   enable: true
   collectorAddr: "infra-opentelemetry-collector.opentelemetry-collector.svc.cluster.local"
   projectId: "PROJECT_ID"
-
 googleCloudOperations:
   profiler: false
   tracing: true
   metrics: false
-
 seccompProfile:
   enable: false
   type: RuntimeDefault
-
 securityContext:
   enable: true
-
 adService:
   create: true
   name: adservice
   image:
     repository: ghcr.io/traipoap/adservice
-    tag: "sha256-433ddd318718c14ed9ae304d046fd3e50c3c8061e96003bebdfa149a3bd73c3d"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 200m
@@ -77,13 +68,12 @@ adService:
     limits:
       cpu: 300m
       memory: 300Mi
-
 cartService:
   create: true
   name: cartservice
   image:
     repository: ghcr.io/traipoap/cartservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 200m
@@ -91,13 +81,12 @@ cartService:
     limits:
       cpu: 300m
       memory: 256Mi
-
 checkoutService:
   create: true
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/checkoutservice
-    tag: "latest"
+    tag: "874f19042003802e9e414605fd397ec310e7ec30"
   resources:
     requests:
       cpu: 100m
@@ -105,13 +94,12 @@ checkoutService:
     limits:
       cpu: 200m
       memory: 128Mi
-
 currencyService:
   create: true
   name: currencyservice
   image:
     repository: ghcr.io/traipoap/currencyservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 100m
@@ -119,13 +107,12 @@ currencyService:
     limits:
       cpu: 200m
       memory: 256Mi
-
 emailService:
   create: true
   name: emailservice
   image:
     repository: ghcr.io/traipoap/emailservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 100m
@@ -133,7 +120,6 @@ emailService:
     limits:
       cpu: 200m
       memory: 128Mi
-
 frontend:
   create: true
   name: frontend
@@ -161,7 +147,6 @@ frontend:
     limits:
       cpu: 200m
       memory: 128Mi
-
 loadGenerator:
   create: true
   name: loadgenerator
@@ -176,13 +161,12 @@ loadGenerator:
     limits:
       cpu: 500m
       memory: 512Mi
-
 paymentService:
   create: true
   name: paymentservice
   image:
     repository: ghcr.io/traipoap/paymentservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 100m
@@ -190,13 +174,12 @@ paymentService:
     limits:
       cpu: 200m
       memory: 256Mi
-
 productCatalogService:
   create: true
   name: productcatalogservice
   image:
     repository: ghcr.io/traipoap/productcatalogservice
-    tag: "latest"
+    tag: "c8154c8"
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
@@ -206,13 +189,12 @@ productCatalogService:
     limits:
       cpu: 200m
       memory: 128Mi
-
 recommendationService:
   create: true
   name: recommendationservice
   image:
     repository: ghcr.io/traipoap/recommendationservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 100m
@@ -220,13 +202,12 @@ recommendationService:
     limits:
       cpu: 200m
       memory: 450Mi
-
 shippingService:
   create: true
   name: shippingservice
   image:
     repository: ghcr.io/traipoap/shippingservice
-    tag: "latest"
+    tag: "c8154c8"
   resources:
     requests:
       cpu: 100m
@@ -234,7 +215,6 @@ shippingService:
     limits:
       cpu: 200m
       memory: 128Mi
-
 cartDatabase:
   # Specifies the type of the cartservice's database, could be either redis or spanner.
   type: redis
@@ -254,7 +234,6 @@ cartDatabase:
     endpointAddress: ""
     endpointPort: ""
     certificate: ""
-
 # @TODO: This service is not currently available in Helm.
 # https://github.com/GoogleCloudPlatform/tree/main/kustomize/components/shopping-assistant
 shoppingAssistantService:
