@@ -69,7 +69,7 @@ adService:
   name: adservice
   image:
     repository: ghcr.io/traipoap/adservice
-    tag: "0000000000000000000000000000000000000001"
+    tag: "sha256-433ddd318718c14ed9ae304d046fd3e50c3c8061e96003bebdfa149a3bd73c3d"
   resources:
     requests:
       cpu: 200m
