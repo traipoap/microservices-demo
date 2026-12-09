@@ -375,23 +375,19 @@ jobs:
         if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
         run: docker push "${{ steps.image.outputs.image }}"
 
-      # ---- 7) Capture image digest ----
-      - name: Capture image digest
-        # Sign the exact pushed digest (RepoDigests exist only after push).
-        id: digest
-        if: steps.gate.outputs.changed == 'true' && success()
-        run: |
-          REF="$(docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.image.outputs.image }}")"
-          echo "digest_ref=$REF" >> "$GITHUB_OUTPUT"
-
-      # ---- 8) Sign image by digest ----
+      # ---- 7) Sign image (keyless) ----
+      # Sign by the immutable SHA tag: targets the exact pushed image (same
+      # guarantee as digest signing) without relying on the local daemon's
+      # RepoDigests view, which can disagree with the registry canonical
+      # digest after a buildx/daemon push (a 404 cosign sign failure mode).
+      # Gated on the push having actually run (trivy gate success).
       - name: Install cosign
-        if: steps.gate.outputs.changed == 'true'
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
         uses: sigstore/cosign-installer@v4.1.4
-      - name: Sign image by digest
-        # Sign by digest (not tag) — exact image, no tag-vs-digest warning.
-        if: steps.gate.outputs.changed == 'true'
-        run: cosign sign --yes "${{ steps.digest.outputs.digest_ref }}"
+
+      - name: Sign image (keyless, by SHA tag)
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
+        run: cosign sign --yes "${{ steps.image.outputs.image }}"
 
   # Stage 3 — Fan-in: all lanes green → promote → GitOps.
   # One job, one push (atomic): merge develop into main, bump tags on the
