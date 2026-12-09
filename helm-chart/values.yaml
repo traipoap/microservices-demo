@@ -97,7 +97,7 @@ checkoutService:
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/checkoutservice
-    tag: "c8154c8"
+    tag: "sha256:6e7ced5379dafeafc52dc5b9f7bae60e7ab8a5f8d0d7779ad1b62aeeedf3e422"
   resources:
     requests:
       cpu: 100m
