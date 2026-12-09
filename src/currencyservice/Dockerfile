@@ -34,11 +34,17 @@ FROM --platform=$BUILDPLATFORM alpine:3.25.0
 
 RUN apk add --no-cache nodejs
 
+# Dedicated non-root user (uid/gid 1000) matching the Kubernetes
+# securityContext (runAsUser/runAsGroup 1000, runAsNonRoot).
+RUN addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
+
 WORKDIR /usr/src/app
 
-COPY --from=builder /usr/src/app/node_modules ./node_modules
+COPY --from=builder --chown=app:app /usr/src/app/node_modules ./node_modules
 
-COPY . .
+COPY --chown=app:app . .
+
+USER app
 
 EXPOSE 7000
 
