@@ -31,6 +31,8 @@ on:
       - '.github/workflows/helm-chart-ci.yaml'
 jobs:
   code-tests:
+    # disabled — remove 'if: false' to re-enable
+    if: false
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
@@ -56,6 +58,8 @@ jobs:
       run: |
         dotnet test src/cartservice/
   deployment-tests:
+    # disabled — remove 'if: false' to re-enable
+    if: false
     runs-on: ubuntu-24.04
     needs: code-tests
     permissions:

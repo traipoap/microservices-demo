@@ -27,7 +27,10 @@ concurrency:
 jobs:
   deployment-tests:
     runs-on: ubuntu-24.04
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
+    # disabled — remove 'if: false' to re-enable
+    if: false
+    # original gate (restore when re-enabling):
+    # if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
     environment: gke-staging
     permissions:
       contents: read

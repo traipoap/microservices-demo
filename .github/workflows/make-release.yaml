@@ -39,6 +39,8 @@ permissions:
 
 jobs:
   build-and-release:
+    # disabled — remove 'if: false' to re-enable
+    if: false
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout code

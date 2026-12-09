@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   cleanup-namespace:
+    # disabled — remove 'if: false' to re-enable
+    if: false
     runs-on: ubuntu-24.04
     environment: gke-staging
     permissions:

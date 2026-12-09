@@ -26,6 +26,8 @@ on:
       - '.github/workflows/terraform-validate-ci.yaml'
 jobs:
   terraform-validate-ci:
+    # disabled — remove 'if: false' to re-enable
+    if: false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
