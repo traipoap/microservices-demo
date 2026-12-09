@@ -83,7 +83,7 @@ cartService:
   name: cartservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/cartservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 200m
@@ -97,7 +97,7 @@ checkoutService:
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/checkoutservice
-    tag: "6e7ced5379dafeafc52dc5b9f7bae60e7ab8a5f8d0d7779ad1b62aeeedf3e422"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
@@ -111,7 +111,7 @@ currencyService:
   name: currencyservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/currencyservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
@@ -125,7 +125,7 @@ emailService:
   name: emailservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/emailservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
@@ -139,7 +139,7 @@ frontend:
   name: frontend
   image:
     repository: ghcr.io/traipoap/microservices-demo/frontend
-    tag: "c8154c8"
+    tag: "latest"
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
@@ -167,7 +167,7 @@ loadGenerator:
   name: loadgenerator
   image:
     repository: ghcr.io/traipoap/microservices-demo/loadgenerator
-    tag: "c8154c8"
+    tag: "latest"
   checkFrontendInitContainer: true
   resources:
     requests:
@@ -182,7 +182,7 @@ paymentService:
   name: paymentservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/paymentservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
@@ -196,7 +196,7 @@ productCatalogService:
   name: productcatalogservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/productcatalogservice
-    tag: "c8154c8"
+    tag: "latest"
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
@@ -212,7 +212,7 @@ recommendationService:
   name: recommendationservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/recommendationservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
@@ -226,7 +226,7 @@ shippingService:
   name: shippingservice
   image:
     repository: ghcr.io/traipoap/microservices-demo/shippingservice
-    tag: "c8154c8"
+    tag: "latest"
   resources:
     requests:
       cpu: 100m
