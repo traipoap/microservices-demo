@@ -15,7 +15,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
+FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -30,13 +30,10 @@ COPY package*.json ./
 
 RUN npm install --only=production
 
-FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM --platform=$BUILDPLATFORM alpine:3.25.0
 
-RUN apk add --no-cache nodejs
-
-# Dedicated non-root user (uid/gid 1000) matching the Kubernetes
-# securityContext (runAsUser/runAsGroup 1000, runAsNonRoot).
-RUN addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
+RUN apk add --no-cache nodejs && \
+    addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
 
 WORKDIR /usr/src/app
 
