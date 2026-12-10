@@ -345,11 +345,6 @@ jobs:
           trivy-config: trivy.yaml
           skip-setup-trivy: true
 
-      - name: show trivy_image conclusion (debug — remove once verified)
-        if: steps.gate.outputs.changed == 'true'
-        run: |
-          echo "trivy_image conclusion: ${{ steps.trivy_image.conclusion }}"
-
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
         if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.conclusion == 'success' || steps.trivy_image.conclusion == 'failure')
@@ -453,23 +448,5 @@ jobs:
           # No-op push when main is already up to date (re-run).
           git push origin main
 
-      # Optional explicit ArgoCD sync (belt-and-suspenders; Git is the source
-      # of truth). Needs vars ARGOCD_SERVER/ARGOCD_APP + secret ARGOCD_AUTH_TOKEN.
-      - name: Resolve ArgoCD availability
-        id: argocd
-        run: |
-          if [ -n "${{ secrets.ARGCD_AUTH_TOKEN }}" ] && [ -n "${{ vars.ARGCD_SERVER }}" ] && [ -n "${{ vars.ARGCD_APP }}" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: "Trigger ArgoCD sync"
-        if: steps.argocd.outputs.enabled == 'true'
-        run: |
-          token=$(curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/session" \
-            -d "{\"username\":\"admin\",\"password\":\"${{ secrets.ARGCD_AUTH_TOKEN }}\"}" \
-            | sed -E 's/.*"token":"([^"]+)".*/\1/')
-          curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/app/${{ vars.ARGCD_APP }}/sync" \
-            -H "Authorization: Bearer ${token}" \
-            -d '{"revision":"","strategy":{"type":"Apply","force":true}}'
+      # ArgoCD syncs automatically — the pushed commit on main is the
+      # source of truth (no explicit API trigger needed).

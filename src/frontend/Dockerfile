@@ -34,7 +34,6 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build -ldflags="-s -w
 # lands. The :nonroot variant ships the same packages with a non-root
 # default user; USER below keeps uid/gid 1000 to match the k8s manifests.
 FROM gcr.io/distroless/static:nonroot
-# FROM alpine:3.25.0
 
 # Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
 USER 1000:1000
