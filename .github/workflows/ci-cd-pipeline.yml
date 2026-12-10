@@ -243,7 +243,7 @@ jobs:
       #   - gate step FAILS  → action-level problem: read the Diag step
       #     output (file missing or invalid = conversion/download failure)
       # =====================================================================
-      - name: "Trivy FS scan — SARIF (gate) [DIAG: exit-code 0 + continue-on-error]"
+      - name: "Trivy FS scan — SARIF (gate)"
         id: trivy_fs
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
@@ -337,7 +337,7 @@ jobs:
           exit-code: '0'
           limit-severities-for-sarif: true
 
-      - name: "Trivy image scan — SARIF (gate) [DIAG: exit-code 0 + continue-on-error]"
+      - name: "Trivy image scan — SARIF (gate)"
         # Mirrors the FS gate's temporary diagnostic config (exit-code 0 +
         # continue-on-error) so the failure SARIF still uploads. Revert both
         # to exit-code '1' without continue-on-error when reverting the FS diag.
@@ -355,6 +355,12 @@ jobs:
           vuln-type: 'os,library'
           exit-code: '1'
           limit-severities-for-sarif: true
+
+      - name: Normalize SARIF category (main image)
+        if: (success() || failure()) && hashFiles('trivy-results.sarif') != ''
+        run: |
+          jq 'del(.runs[].automationDetails.id)' trivy-results.sarif > trivy-results.sarif.tmp
+          mv trivy-results.sarif.tmp trivy-results.sarif
 
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
