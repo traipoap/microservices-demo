@@ -215,11 +215,16 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
-      # `trivy fs` covers the Dockerfile misconfig too. Version pinned to
-      # match the image scan. Table step = log, SARIF step = gate + upload.
+      # `trivy fs` covers the Dockerfile misconfig too. Shared gate options
+      # (severity, exit-code, ignore-unfixed) come from trivy.yaml — per the
+      # trivy-action README, scan-type/scan-ref/format stay action inputs
+      # (they can't be set in the config file). Action flags override the
+      # config file, so the log-only steps below keep an explicit exit-code 0.
+      # Table step = log, SARIF step = gate + upload.
       - name: "Trivy FS scan — table (log)"
-        # Informational only: exit-code 0 so the findings table always shows
-        # in the log; the SARIF step below is the gate.
+        # Informational only: exit-code 0 (action flag overrides trivy.yaml)
+        # so the findings table always shows in the log; the SARIF step below
+        # is the gate.
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -228,25 +233,24 @@ jobs:
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
           format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
           exit-code: '0'
           limit-severities-for-sarif: true
+          trivy-config: trivy.yaml
 
       - name: "Trivy FS scan — SARIF (gate)"
         id: trivy_fs
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          version: 'v0.77.0'
           scan-type: 'fs'
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
           format: 'sarif'
           output: trivy-fs.sarif
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
+          trivy-config: trivy.yaml
+          # Second trivy-action call in this job — the binary is already
+          # installed by the step above, skip the setup-trivy action.
+          skip-setup-trivy: true
 
       # Upload in its own category (trivy-fs-<service>) right after the scan.
       # always() is required — the implicit gate would skip this step when
@@ -298,39 +302,35 @@ jobs:
           cache-to: type=gha,mode=max,key=build-${{ matrix.service }}
 
       # ---- 5) Trivy image scan + SARIF upload ----
-      # Table step = log; SARIF step = gate. Both are currently in the same
-      # temporary DIAG mode as the FS gate (see note on the SARIF step):
-      # exit-code 0 + continue-on-error, upload includes 'failure'.
-      # `output:` required for the upload.
+      # Table step = log (explicit exit-code 0 overrides trivy.yaml);
+      # SARIF step = gate (exit-code 1 from trivy.yaml). `output:` required
+      # for the upload. Trivy binary already installed — skip setup.
       - name: "Trivy image scan — table (log)"
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          version: 'v0.77.0'
           scan-type: 'image'
           image-ref: ${{ steps.image.outputs.image }}
           format: 'table'
-          severity: 'CRITICAL,HIGH'
-          ignore-unfixed: true
           vuln-type: 'os,library'
           exit-code: '0'
           limit-severities-for-sarif: true
+          trivy-config: trivy.yaml
+          skip-setup-trivy: true
 
       - name: "Trivy image scan — SARIF (gate)"
         id: trivy_image
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          version: 'v0.77.0'
           scan-type: 'image'
           image-ref: ${{ steps.image.outputs.image }}
           format: 'sarif'
           output: 'trivy-results.sarif'
-          severity: 'HIGH,CRITICAL'
-          ignore-unfixed: true
           vuln-type: 'os,library'
-          exit-code: '1'
           limit-severities-for-sarif: true
+          trivy-config: trivy.yaml
+          skip-setup-trivy: true
 
       - name: Normalize SARIF category (main image)
         if: (success() || failure()) && hashFiles('trivy-results.sarif') != ''

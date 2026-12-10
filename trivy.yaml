@@ -1,0 +1,12 @@
+# Shared Trivy gate config — used by the trivy-action steps in
+# .github/workflows/ci-cd-pipeline.yml (pattern per the trivy-action README,
+# "Scan CI Pipeline (w/ Trivy Config)").
+#
+# Option precedence: action input > env var > this file > Trivy defaults.
+# scan-type / scan-ref / image-ref are intentionally NOT defined here —
+# Trivy requires those to be passed as action inputs.
+severity: CRITICAL,HIGH
+exit-code: 1
+# Skip vulnerabilities with no available patch yet. Remove this line for a
+# strict gate where any known CRITICAL/HIGH vuln fails the build, unpatched or not.
+ignore-unfixed: true
