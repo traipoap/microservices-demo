@@ -46,8 +46,9 @@ COPY --from=builder /install /usr/local
 
 # Add application code.
 COPY locustfile.py .
+COPY entrypoint.sh .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True
 
-ENTRYPOINT ["/bin/sh", "-c", "exec locust --host=\"http://${FRONTEND_ADDR}\" --headless -u \"${USERS:-10}\" -r \"${RATE:-1}\""]
+ENTRYPOINT ["/bin/sh", "/loadgen/entrypoint.sh"]
