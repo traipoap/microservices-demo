@@ -151,7 +151,7 @@ loadGenerator:
   create: true
   name: loadgenerator
   image:
-    repository: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/loadgenerator
+    repository: ghcr.io/traipoap/loadgenerator
     name: "v0.10.7"
   checkFrontendInitContainer: true
   resources:
