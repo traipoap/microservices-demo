@@ -258,11 +258,15 @@ jobs:
 
       # Upload in its own category (trivy-fs-<service>) right after the scan.
       # always() is required — the implicit gate would skip this step when
-      # the scan fails. result is a word ('success'/'failure'), never '0'/'1';
-      # 'failure' is included so findings land in code scanning even when the
-      # scan fails; the '' check skips upload when the scan was skipped (no SARIF file).
+      # the scan fails. conclusion is a word ('success'/'failure'/'skipped',
+      # never '0'/'1'); 'failure' is included so findings land in code
+      # scanning even when the scan fails; a skipped scan (earlier step died)
+      # has no SARIF file, so it is excluded.
+      # NOTE: the step context is steps.<id>.conclusion — steps.<id>.result
+      # does not exist and silently resolves to '' (that made this condition
+      # always-true via the old '' clause, and the push gate always-false).
       - name: "Upload SARIF (FS dependencies) to code scanning"
-        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure' || steps.trivy_fs.result == '')
+        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_fs.conclusion == 'success' || steps.trivy_fs.conclusion == 'failure')
         # Reporting must never block the lane — same policy as the image upload.
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
@@ -341,14 +345,14 @@ jobs:
           trivy-config: trivy.yaml
           skip-setup-trivy: true
 
-      - name: show trivy_image result
+      - name: show trivy_image conclusion (debug — remove once verified)
         if: steps.gate.outputs.changed == 'true'
         run: |
-          echo ${{ steps.trivy_image.result }} >> "$GITHUB_OUTPUT"
+          echo "trivy_image conclusion: ${{ steps.trivy_image.conclusion }}"
 
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
-        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure' || steps.trivy_image.result == '')
+        if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.conclusion == 'success' || steps.trivy_image.conclusion == 'failure')
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
@@ -356,11 +360,11 @@ jobs:
           category: trivy-${{ matrix.service }}
 
       # ---- 6) Push verified image ----
-      # Defensive gate: even though the trivy_image failure currently stops
-      # the lane, require an explicit 'success' so a future continue-on-error
+      # Defensive gate: even though a trivy_image failure stops the lane,
+      # require an explicit 'success' conclusion so a future continue-on-error
       # can never let an unverified image reach the registry.
       - name: "Push verified image"
-        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
         run: docker push "${{ steps.image.outputs.image }}"
 
       # ---- 7) Sign image (keyless) ----
@@ -370,11 +374,11 @@ jobs:
       # digest after a buildx/daemon push (a 404 cosign sign failure mode).
       # Gated on the push having actually run (trivy gate success).
       - name: Install cosign
-        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
         uses: sigstore/cosign-installer@v4.1.4
 
       - name: Sign image (keyless, by SHA tag)
-        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'success'
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
         run: cosign sign --yes "${{ steps.image.outputs.image }}"
 
   # Stage 3 — Fan-in: all lanes green → promote → GitOps.
