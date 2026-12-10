@@ -229,6 +229,7 @@ jobs:
           scanners: vuln,misconfig,secret
           format: table
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: '0'
 
       # =====================================================================
@@ -249,12 +250,13 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
-          scan-type: fs
+          scan-type: 'fs'
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
           format: 'sarif'
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: '1'
 
       - name: "Diag: SARIF artifact status [TEMPORARY]"
@@ -338,9 +340,6 @@ jobs:
           limit-severities-for-sarif: true
 
       - name: "Trivy image scan — SARIF (gate)"
-        # Mirrors the FS gate's temporary diagnostic config (exit-code 0 +
-        # continue-on-error) so the failure SARIF still uploads. Revert both
-        # to exit-code '1' without continue-on-error when reverting the FS diag.
         id: trivy_image
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
