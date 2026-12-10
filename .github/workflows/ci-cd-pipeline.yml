@@ -246,7 +246,6 @@ jobs:
       - name: "Trivy FS scan — SARIF (gate) [DIAG: exit-code 0 + continue-on-error]"
         id: trivy_fs
         if: steps.gate.outputs.changed == 'true'
-        continue-on-error: true
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -344,7 +343,6 @@ jobs:
         # to exit-code '1' without continue-on-error when reverting the FS diag.
         id: trivy_image
         if: steps.gate.outputs.changed == 'true'
-        continue-on-error: true
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: 'v0.77.0'
@@ -366,14 +364,6 @@ jobs:
         with:
           sarif_file: trivy-results.sarif
           category: trivy-${{ matrix.service }}
-
-      # Gate failed (findings or scanner error) → fail the lane. Without this,
-      # continue-on-error swallows the failure, the leg counts as SUCCESS, and
-      # the Stage 3 fan-in bumps a tag for an image that was never pushed
-      # (ImagePullBackOff). SARIF is already uploaded by the step above.
-      - name: "Fail lane if image scan gate failed"
-        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'failure'
-        run: exit 1
 
       # ---- 6) Push verified image ----
       # Defensive gate: even though the trivy_image failure currently stops
