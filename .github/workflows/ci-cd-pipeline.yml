@@ -246,7 +246,7 @@ jobs:
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: '1 '
+          exit-code: '1'
 
       # Upload in its own category (trivy-fs-<service>) right after the scan.
       # always() is required — the implicit gate would skip this step when
