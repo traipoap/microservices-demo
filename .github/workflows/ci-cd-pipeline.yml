@@ -247,18 +247,6 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      - name: "Diag: SARIF artifact status [TEMPORARY]"
-        if: always() && steps.gate.outputs.changed == 'true'
-        continue-on-error: true
-        run: |
-          echo "--- trivy-fs.sarif status ---"
-          if [ -f trivy-fs.sarif ]; then
-            ls -lh trivy-fs.sarif
-            python3 -c "import json;d=json.load(open('trivy-fs.sarif'));print('valid JSON; runs:',len(d.get('runs',[])),'results:',sum(len(r.get('results',[])) for r in d.get('runs',[])))" || echo "INVALID JSON (truncated?)"
-          else
-            echo "FILE MISSING — trivy-action never wrote it (conversion/download failure)"
-          fi
-
       # Upload in its own category (trivy-fs-<service>) right after the scan.
       # always() is required — the implicit gate would skip this step when
       # the scan fails. result is a word ('success'/'failure'), never '0'/'1';
