@@ -341,6 +341,11 @@ jobs:
           trivy-config: trivy.yaml
           skip-setup-trivy: true
 
+      - name: show trivy_image result
+        if: steps.gate.outputs.changed == 'true
+        run: |
+          echo ${{ steps.trivy_image.result }} >> "$GITHUB_OUTPUT"
+
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
         if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure' || steps.trivy_image.result == '')
