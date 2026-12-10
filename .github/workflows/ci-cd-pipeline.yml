@@ -345,11 +345,6 @@ jobs:
           trivy-config: trivy.yaml
           skip-setup-trivy: true
 
-      - name: show trivy_image conclusion (debug — remove once verified)
-        if: steps.gate.outputs.changed == 'true'
-        run: |
-          echo "trivy_image conclusion: ${{ steps.trivy_image.conclusion }}"
-
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
         if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.conclusion == 'success' || steps.trivy_image.conclusion == 'failure')
@@ -381,14 +376,44 @@ jobs:
         if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
         run: cosign sign --yes "${{ steps.image.outputs.image }}"
 
-  # Stage 3 — Fan-in: all lanes green → promote → GitOps.
-  # One job, one push (atomic): merge develop into main, bump tags on the
-  # merged tree, push. Any lane failure/skip skips this job; a merge
-  # conflict fails before the push.
+      # ---- 8) Record lane success — the receipt the fan-in promotes on ----
+      # `success()` here = every step in this lane passed (test, SAST, SCA,
+      # build, image gate, push, sign). Unchanged lanes (gate false) and
+      # failed lanes never reach this, so the artifact set in Stage 3 is
+      # exactly "changed + complete". Artifacts are used instead of job
+      # outputs because matrix legs can't write distinct job-output keys
+      # reliably (last leg wins); artifact names are unique per leg.
+      - name: "Record promoted service"
+        if: success()
+        run: echo "promoted" > lane-status.txt
+
+      - name: "Upload lane status marker"
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lane-status-${{ matrix.service }}
+          path: lane-status.txt
+          retention-days: 1
+
+  # Stage 3 — Fan-in: promote the services whose lanes completed.
+  # Per-service promotion: a failed lane blocks only that service — the
+  # green ones are still merged, bumped and synced (their images are
+  # already pushed + signed in the registry). One job = one writer to main,
+  # so concurrent lanes can never race the merge/push.
+  # Note: merging develop brings ALL its code to main; a failed service's
+  # code then sits on main ahead of its (old, still-verified) image until
+  # its lane is re-run green. The deployed artifact never regresses.
   gitops-deploy:
-    name: "Deploy: merge develop → main, bump tags → ArgoCD sync"
+    name: "Deploy: promote completed services → ArgoCD sync"
     needs: [secret-scan, detect-changes, service-pipeline]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    # always() — a failed lane must NOT skip promotion of the green ones.
+    # The hard gates (secret scan, change detection) still have to pass.
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/develop' &&
+      needs.secret-scan.result == 'success' &&
+      needs.detect-changes.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -409,16 +434,32 @@ jobs:
           echo "prefix=${REGISTRY}/${owner}" >> "$GITHUB_OUTPUT"
           echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-      - name: List services to bump
-        id: changed
+      # Each completed lane uploads `lane-status-<service>` (see Stage 2).
+      # That artifact set IS the promotion list: unchanged and failed
+      # services have no marker. continue-on-error: a run where every lane
+      # failed legitimately has zero markers → empty promotion, not an error.
+      - name: "Download lane status markers"
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          pattern: lane-status-*
+          path: lane-status
+
+      - name: "List services to promote"
+        id: promoted
         run: |
-          services="${{ needs.detect-changes.outputs.changed_services }}"
-          echo "services=${services}" >> "$GITHUB_OUTPUT"
-          echo "Bumping: ${services:-<none>}"
+          services=""
+          for f in lane-status/lane-status-*/lane-status.txt; do
+            [ -f "$f" ] || continue
+            svc="$(basename "$(dirname "$f")" | sed 's/^lane-status-//')"
+            services="${services} ${svc}"
+          done
+          echo "services=${services# }" >> "$GITHUB_OUTPUT"
+          echo "Promoting: ${services:-<none>}"
 
       # 1) Promote verified develop into main (conflict => fails => no push).
       - name: "Merge develop into main"
-        if: steps.changed.outputs.services != ''
+        if: steps.promoted.outputs.services != ''
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -426,11 +467,11 @@ jobs:
           git checkout -B main origin/main
           git merge origin/develop --no-edit -m "chore: promote verified develop into main"
 
-      # 2) Bump changed services' image tags, commit + push main once.
+      # 2) Bump completed services' image tags, commit + push main once.
       - name: "Bump image tags & push main (single push)"
-        if: steps.changed.outputs.services != ''
+        if: steps.promoted.outputs.services != ''
         run: |
-          for svc in ${{ steps.changed.outputs.services }}; do
+          for svc in ${{ steps.promoted.outputs.services }}; do
             manifest="kubernetes-manifests/${svc}.yaml"
             if [ ! -f "$manifest" ]; then
               echo "no kubernetes-manifests entry for ${svc} — skipping"
@@ -453,23 +494,5 @@ jobs:
           # No-op push when main is already up to date (re-run).
           git push origin main
 
-      # Optional explicit ArgoCD sync (belt-and-suspenders; Git is the source
-      # of truth). Needs vars ARGOCD_SERVER/ARGOCD_APP + secret ARGOCD_AUTH_TOKEN.
-      - name: Resolve ArgoCD availability
-        id: argocd
-        run: |
-          if [ -n "${{ secrets.ARGCD_AUTH_TOKEN }}" ] && [ -n "${{ vars.ARGCD_SERVER }}" ] && [ -n "${{ vars.ARGCD_APP }}" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: "Trigger ArgoCD sync"
-        if: steps.argocd.outputs.enabled == 'true'
-        run: |
-          token=$(curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/session" \
-            -d "{\"username\":\"admin\",\"password\":\"${{ secrets.ARGCD_AUTH_TOKEN }}\"}" \
-            | sed -E 's/.*"token":"([^"]+)".*/\1/')
-          curl -sfS -X POST "https://${{ vars.ARGCD_SERVER }}/api/v1/app/${{ vars.ARGCD_APP }}/sync" \
-            -H "Authorization: Bearer ${token}" \
-            -d '{"revision":"","strategy":{"type":"Apply","force":true}}'
+      # ArgoCD syncs automatically — the pushed commit on main is the
+      # source of truth (no explicit API trigger needed).
