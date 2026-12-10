@@ -43,7 +43,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: emailservice
+        image: ghcr.io/traipoap/emailservice:f508e1f86904d2352e0faef1808c49ea1e0bd8fe
         ports:
         - containerPort: 8080
         env:
