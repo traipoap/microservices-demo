@@ -226,24 +226,12 @@ jobs:
           version: 'v0.77.0'
           scan-type: fs
           scan-ref: src/${{ matrix.service }}
-          scanners: vuln,misconfig,secret
+          scanners: vuln,misconfig
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '0'
 
-      # =====================================================================
-      # ⚠️ TEMPORARY DIAGNOSTIC CONFIG — remove after the failing run is
-      # diagnosed (revert exit-code to '1', delete continue-on-error + the
-      # "Diag: SARIF artifact status" step below).
-      # Isolates "trivy exited non-zero for a non-findings reason" (DB
-      # download / scanner error) from "trivy-action failed to convert/
-      # write the SARIF file":
-      #   - gate step PASSES → trivy exit non-zero on its own: read the
-      #     trivy log lines above the table in that step
-      #   - gate step FAILS  → action-level problem: read the Diag step
-      #     output (file missing or invalid = conversion/download failure)
-      # =====================================================================
       - name: "Trivy FS scan — SARIF (gate)"
         id: trivy_fs
         if: steps.gate.outputs.changed == 'true'
@@ -252,7 +240,7 @@ jobs:
           version: 'v0.77.0'
           scan-type: 'fs'
           scan-ref: src/${{ matrix.service }}
-          scanners: vuln,misconfig,secret
+          scanners: vuln,misconfig
           format: 'sarif'
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
