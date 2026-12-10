@@ -31,7 +31,7 @@ jobs:
   # a leaked secret auto-skips every Stage 2 lane.
   secret-scan:
     name: "Gate 1: Gitleaks Secret Scan (repo-wide)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -51,7 +51,7 @@ jobs:
   # `changed_services` list (static names — GitHub forbids dynamic output keys).
   detect-changes:
     name: "Gate 2: Detect changed services"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -109,7 +109,7 @@ jobs:
     name: "Lane: ${{ matrix.service }}"
     needs: [secret-scan, detect-changes]
     if: needs.detect-changes.outputs.changed_services != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
@@ -377,7 +377,7 @@ jobs:
     name: "Deploy: merge develop → main, bump tags → ArgoCD sync"
     needs: [secret-scan, detect-changes, service-pipeline]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
