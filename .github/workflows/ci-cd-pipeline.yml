@@ -263,6 +263,8 @@ jobs:
       # scan fails; the '' check skips upload when the scan was skipped (no SARIF file).
       - name: "Upload SARIF (FS dependencies) to code scanning"
         if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_fs.result == 'success' || steps.trivy_fs.result == 'failure' || steps.trivy_fs.result == '')
+        # Reporting must never block the lane — same policy as the image upload.
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
