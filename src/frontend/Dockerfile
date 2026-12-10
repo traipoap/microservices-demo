@@ -33,7 +33,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build -ldflags="-s -w
 # reproducible builds; bump deliberately when a new distroless release
 # lands. The :nonroot variant ships the same packages with a non-root
 # default user; USER below keeps uid/gid 1000 to match the k8s manifests.
-FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+FROM gcr.io/distroless/static:nonroot
 
 # Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
 USER 1000:1000
