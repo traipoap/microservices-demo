@@ -125,7 +125,7 @@ frontend:
   name: frontend
   image:
     repository: ghcr.io/traipoap/frontend
-    name: "6488113b47ec790328e0bd33e2a8df40c5032458"
+    name: "ca42a89bcf28b42f352b80e16ba6190df6a3b32b"
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
