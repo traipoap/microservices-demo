@@ -342,7 +342,7 @@ jobs:
           skip-setup-trivy: true
 
       - name: show trivy_image result
-        if: steps.gate.outputs.changed == 'true
+        if: steps.gate.outputs.changed == 'true'
         run: |
           echo ${{ steps.trivy_image.result }} >> "$GITHUB_OUTPUT"
 
