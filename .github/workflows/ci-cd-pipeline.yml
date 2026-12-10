@@ -267,7 +267,7 @@ jobs:
 
       - name: Log in to Container Registry
         if: steps.gate.outputs.changed == 'true'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -285,7 +285,7 @@ jobs:
       # the exact bytes that get pushed.
       - name: "Build candidate image (local load)"
         if: steps.gate.outputs.changed == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: src/${{ matrix.service }}
           file: src/${{ matrix.service }}/Dockerfile
