@@ -16,7 +16,7 @@ helm upgrade onlineboutique oci://us-docker.pkg.dev/online-boutique-ci/charts/on
     --install \
     --create-namespace \
     --set adService.image.repository=us-docker.pkg.dev/my-project/microservices-demo/adservice \
-    --set adService.image.tag=v0.10.7 \
+    --set adService.image.name=v0.10.7 \
     --set frontend.externalService=false \
     --set redis.create=false \
     --set cartservice.database.type=spanner \

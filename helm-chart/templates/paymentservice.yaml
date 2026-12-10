@@ -69,7 +69,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: {{ .Values.paymentService.image.repository }}:{{ .Values.paymentService.image.tag | default .Chart.AppVersion }}
+        image: {{ .Values.paymentService.image.repository }}:{{ .Values.paymentService.image.name | default .Chart.AppVersion }}
         ports:
         - containerPort: 50051
         env:

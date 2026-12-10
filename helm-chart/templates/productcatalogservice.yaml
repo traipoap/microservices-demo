@@ -69,7 +69,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: {{ .Values.productCatalogService.image.repository }}:{{ .Values.productCatalogService.image.tag | default .Chart.AppVersion }}
+        image: {{ .Values.productCatalogService.image.repository }}:{{ .Values.productCatalogService.image.name | default .Chart.AppVersion }}
         ports:
         - containerPort: 3550
         env:

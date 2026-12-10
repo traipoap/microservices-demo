@@ -68,7 +68,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: {{ .Values.shippingService.image.repository }}:{{ .Values.shippingService.image.tag | default .Chart.AppVersion }}
+        image: {{ .Values.shippingService.image.repository }}:{{ .Values.shippingService.image.name | default .Chart.AppVersion }}
         ports:
         - containerPort: 50051
         env:

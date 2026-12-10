@@ -69,7 +69,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: {{ .Values.recommendationService.image.repository }}:{{ .Values.recommendationService.image.tag | default .Chart.AppVersion }}
+        image: {{ .Values.recommendationService.image.repository }}:{{ .Values.recommendationService.image.name | default .Chart.AppVersion }}
         ports:
         - containerPort: 8080
         readinessProbe:
