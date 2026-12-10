@@ -339,12 +339,6 @@ jobs:
           trivy-config: trivy.yaml
           skip-setup-trivy: true
 
-      - name: Normalize SARIF category (main image)
-        if: (success() || failure()) && hashFiles('trivy-results.sarif') != ''
-        run: |
-          jq 'del(.runs[].automationDetails.id)' trivy-results.sarif > trivy-results.sarif.tmp
-          mv trivy-results.sarif.tmp trivy-results.sarif
-
       # Upload whether the scan passed or failed (same rules as the FS upload).
       - name: "Upload SARIF (image) to code scanning"
         if: always() && steps.gate.outputs.changed == 'true' && (steps.trivy_image.result == 'success' || steps.trivy_image.result == 'failure' || steps.trivy_image.result == '')
