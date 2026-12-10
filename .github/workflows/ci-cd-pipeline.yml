@@ -367,6 +367,14 @@ jobs:
           sarif_file: trivy-results.sarif
           category: trivy-${{ matrix.service }}
 
+      # Gate failed (findings or scanner error) → fail the lane. Without this,
+      # continue-on-error swallows the failure, the leg counts as SUCCESS, and
+      # the Stage 3 fan-in bumps a tag for an image that was never pushed
+      # (ImagePullBackOff). SARIF is already uploaded by the step above.
+      - name: "Fail lane if image scan gate failed"
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.result == 'failure'
+        run: exit 1
+
       # ---- 6) Push verified image ----
       # Defensive gate: even though the trivy_image failure currently stops
       # the lane, require an explicit 'success' so a future continue-on-error
