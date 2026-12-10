@@ -5,8 +5,12 @@
 # Option precedence: action input > env var > this file > Trivy defaults.
 # scan-type / scan-ref / image-ref are intentionally NOT defined here —
 # Trivy requires those to be passed as action inputs.
-severity: CRITICAL,HIGH
+#
+# Compliance policy: only CRITICAL findings block the release.
+# HIGH is still visible — the table (log) steps override severity to
+# CRITICAL,HIGH via action input. CRITICAL fails the gate whether or not a
+# patch exists; manage known exceptions via a .trivyignore file (the
+# trivy-action `trivyignores` input) rather than relaxing this gate.
+# To also pass unfixed CRITICALs, add: ignore-unfixed: true
+severity: CRITICAL
 exit-code: 1
-# Skip vulnerabilities with no available patch yet. Remove this line for a
-# strict gate where any known CRITICAL/HIGH vuln fails the build, unpatched or not.
-ignore-unfixed: true

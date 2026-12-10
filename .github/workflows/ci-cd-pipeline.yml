@@ -215,11 +215,11 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
-      # `trivy fs` covers the Dockerfile misconfig too. Shared gate options
-      # (severity, exit-code, ignore-unfixed) come from trivy.yaml — per the
-      # trivy-action README, scan-type/scan-ref/format stay action inputs
-      # (they can't be set in the config file). Action flags override the
-      # config file, so the log-only steps below keep an explicit exit-code 0.
+      # `trivy fs` covers the Dockerfile misconfig too. Compliance gate from
+      # trivy.yaml: CRITICAL only blocks the release (exit-code 1); the table
+      # step widens severity to CRITICAL,HIGH for log visibility.
+      # scan-type/scan-ref/format stay action inputs (Trivy can't set them in
+      # the config file). Action flags override the config file.
       # Table step = log, SARIF step = gate + upload.
       - name: "Trivy FS scan — table (log)"
         # Informational only: exit-code 0 (action flag overrides trivy.yaml)
@@ -233,6 +233,8 @@ jobs:
           scan-ref: src/${{ matrix.service }}
           scanners: vuln,misconfig,secret
           format: table
+          # Log keeps HIGH visibility even though the gate fails on CRITICAL only.
+          severity: CRITICAL,HIGH
           exit-code: '0'
           limit-severities-for-sarif: true
           trivy-config: trivy.yaml
@@ -247,6 +249,8 @@ jobs:
           scanners: vuln,misconfig,secret
           format: 'sarif'
           output: trivy-fs.sarif
+          # SARIF alerts match the gate (CRITICAL only).
+          limit-severities-for-sarif: true
           trivy-config: trivy.yaml
           # Second trivy-action call in this job — the binary is already
           # installed by the step above, skip the setup-trivy action.
@@ -302,9 +306,10 @@ jobs:
           cache-to: type=gha,mode=max,key=build-${{ matrix.service }}
 
       # ---- 5) Trivy image scan + SARIF upload ----
-      # Table step = log (explicit exit-code 0 overrides trivy.yaml);
-      # SARIF step = gate (exit-code 1 from trivy.yaml). `output:` required
-      # for the upload. Trivy binary already installed — skip setup.
+      # Table step = log (explicit exit-code 0 + CRITICAL,HIGH override
+      # trivy.yaml); SARIF step = gate (CRITICAL only, exit-code 1 from
+      # trivy.yaml). `output:` required for the upload. Trivy binary already
+      # installed — skip setup.
       - name: "Trivy image scan — table (log)"
         if: steps.gate.outputs.changed == 'true'
         uses: aquasecurity/trivy-action@v0.36.0
@@ -312,6 +317,8 @@ jobs:
           scan-type: 'image'
           image-ref: ${{ steps.image.outputs.image }}
           format: 'table'
+          # Log keeps HIGH visibility even though the gate fails on CRITICAL only.
+          severity: CRITICAL,HIGH
           vuln-type: 'os,library'
           exit-code: '0'
           limit-severities-for-sarif: true
