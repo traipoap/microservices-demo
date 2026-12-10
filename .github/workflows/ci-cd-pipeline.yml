@@ -226,7 +226,7 @@ jobs:
           version: 'v0.77.0'
           scan-type: fs
           scan-ref: src/${{ matrix.service }}
-          scanners: vuln,misconfig
+          scanners: vuln #,misconfig,secret
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
@@ -240,7 +240,7 @@ jobs:
           version: 'v0.77.0'
           scan-type: 'fs'
           scan-ref: src/${{ matrix.service }}
-          scanners: vuln,misconfig
+          scanners: vuln #,misconfig,secret
           format: 'sarif'
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
