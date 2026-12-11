@@ -12,5 +12,5 @@
 # patch exists; manage known exceptions via a .trivyignore file (the
 # trivy-action `trivyignores` input) rather than relaxing this gate.
 # To also pass unfixed CRITICALs, add: ignore-unfixed: true
-severity: CRITICAL
+severity: CRITICAL,HIGH
 exit-code: 1
