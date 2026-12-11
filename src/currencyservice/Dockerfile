@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Copyright 2020 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,10 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ── Hardened build ─────────────────────────────────────────────────────────
+# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
+#   Bump deliberately — a moved tag silently breaks reproducibility.
+# • References are digest-only (no tag@digest pair — SonarQube flags both;
+#   the tag lives in the comment above each FROM).
+# • Non-root: uid/gid 1000 (app user) matches runAsUser/runAsGroup in the
+#   kubernetes-manifests.
+# • exec-form ENTRYPOINT (proper signal handling); EXPOSE documents port.
+
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
+# node:26.14.0-alpine3.25 @ sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
+FROM --platform=$BUILDPLATFORM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -28,12 +39,14 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 
-RUN npm install --only=production
+RUN npm install --omit=dev
 
-FROM --platform=$BUILDPLATFORM alpine:3.25.0
+# node:26.14.0-alpine3.25 @ sha256:454d0b04... — same digest as the builder:
+# the runtime Node ABI always matches the compiled native deps (no floating
+# `apk add nodejs` version).
+FROM --platform=$BUILDPLATFORM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 
-RUN apk add --no-cache nodejs && \
-    addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
+RUN addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
 
 WORKDIR /usr/src/app
 
@@ -50,6 +63,10 @@ COPY --chown=app:app \
     ./
 
 USER app
+
+LABEL org.opencontainers.image.title="currencyservice" \
+      org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 EXPOSE 7000
 

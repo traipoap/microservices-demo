@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,10 +13,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ── Hardened build ─────────────────────────────────────────────────────────
+# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
+#   Bump deliberately — a moved tag silently breaks reproducibility.
+# • References are digest-only (no tag@digest pair — SonarQube flags both;
+#   the tag lives in the comment above each FROM).
+# • Non-root: uid/gid 1000, consistent with the other services' manifests.
+# • exec-form ENTRYPOINT (proper signal handling); EXPOSE documents port.
+
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM python:3.14.7-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS base
+# python:3.14.7-slim @ sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
+FROM --platform=$BUILDPLATFORM python@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d AS base
 
 FROM base AS builder
 
@@ -25,7 +35,7 @@ RUN apt-get -qq update \
 
 # get packages
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 FROM base
 # Enable unbuffered logging
@@ -39,6 +49,13 @@ COPY --from=builder /usr/local/lib/python3.14/ /usr/local/lib/python3.14/
 
 # Add the application
 COPY . .
+
+# Non-root user; uid/gid 1000, consistent with the other services' manifests.
+USER 1000:1000
+
+LABEL org.opencontainers.image.title="shoppingassistantservice" \
+      org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 # set listen port
 ENV PORT="8080"

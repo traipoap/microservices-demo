@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Copyright 2020 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,10 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ── Hardened build ─────────────────────────────────────────────────────────
+# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
+#   Bump deliberately — a moved tag silently breaks reproducibility.
+# • References are digest-only (no tag@digest pair — SonarQube flags both;
+#   the tag lives in the comment above each FROM).
+# • Non-root: uid/gid 1000 matches runAsUser/runAsGroup in the
+#   kubernetes-manifests.
+# • exec-form ENTRYPOINT (proper signal handling).
+
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM python:3.15.3-alpine3.25 AS base
+# python:3.15.3-alpine3.25 @ sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3
+FROM --platform=$BUILDPLATFORM python@sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3 AS base
 
 FROM base AS builder
 
@@ -29,7 +40,7 @@ RUN apk update \
 
 COPY requirements.txt .
 
-RUN pip install --prefix="/install" -r requirements.txt
+RUN pip install --no-cache-dir --prefix="/install" -r requirements.txt
 
 FROM base
 
@@ -50,5 +61,12 @@ COPY entrypoint.sh .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True
+
+# Non-root user; uid/gid 1000 matches runAsUser in kubernetes-manifests.
+USER 1000:1000
+
+LABEL org.opencontainers.image.title="loadgenerator" \
+      org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 ENTRYPOINT ["/bin/sh", "/loadgen/entrypoint.sh"]
