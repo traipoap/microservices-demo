@@ -26,7 +26,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # eclipse-temurin:25.0.4_7-jdk-noble @ sha256:2feab631bffce6236d8bb5261a4abe19a8d6f85bad1c01166f74686c983d011f
-FROM --platform=$BUILDPLATFORM eclipse-temurin@sha256:2feab631bffce6236d8bb5261a4abe19a8d6f85bad1c01166f74686c983d011f AS builder
+FROM --platform=$BUILDPLATFORM eclipse-temurin@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS builder
 
 WORKDIR /app
 
@@ -40,7 +40,7 @@ RUN chmod +x gradlew
 RUN ./gradlew installDist
 
 # eclipse-temurin:25.0.4_7-jre-alpine @ sha256:2ca9adf44f5c29d28ecd26cf92d75cc0c66b7f32bfd839a4439e363a8b428af8
-FROM eclipse-temurin@sha256:2ca9adf44f5c29d28ecd26cf92d75cc0c66b7f32bfd839a4439e363a8b428af8
+FROM eclipse-temurin@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5
 
 # @TODO: https://github.com/GoogleCloudPlatform/microservices-demo/issues/2517
 # Download Stackdriver Profiler Java agent
