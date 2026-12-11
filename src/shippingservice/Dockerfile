@@ -16,6 +16,8 @@
 # ── Hardened build ─────────────────────────────────────────────────────────
 # • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
 #   Bump deliberately — a moved tag silently breaks reproducibility.
+# • References are digest-only (no tag@digest pair — SonarQube flags both;
+#   the tag lives in the comment above each FROM).
 # • Static binary: CGO_ENABLED=0 cross-compile, -trimpath + -buildvcs=false
 #   (no local paths / git metadata baked in), -ldflags="-s -w".
 # • Distroless runtime: no shell, no package manager, no libc — nothing at
@@ -28,7 +30,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # golang:1.27.4-alpine3.24 @ sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
+FROM --platform=$BUILDPLATFORM golang@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 WORKDIR /src
@@ -48,7 +50,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build \
 # gcr.io/distroless/static:nonroot @ sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 # The :nonroot variant ships the same packages with a non-root default user;
 # USER below keeps uid/gid 1000 to match the k8s manifests.
-FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+FROM gcr.io/distroless/static@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 # Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
 USER 1000:1000
