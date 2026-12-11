@@ -86,7 +86,7 @@ checkoutService:
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/checkoutservice
-    name: "874f19042003802e9e414605fd397ec310e7ec30"
+    name: "0fc024f22e936c7b93731b2c43ab5b1a13109757"
   resources:
     requests:
       cpu: 100m
@@ -125,7 +125,7 @@ frontend:
   name: frontend
   image:
     repository: ghcr.io/traipoap/frontend
-    name: "f508e1f86904d2352e0faef1808c49ea1e0bd8fe"
+    name: "0fc024f22e936c7b93731b2c43ab5b1a13109757"
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
@@ -179,7 +179,7 @@ productCatalogService:
   name: productcatalogservice
   image:
     repository: ghcr.io/traipoap/productcatalogservice
-    name: "c8154c8"
+    name: "7fa857b061e07f5bc30a8d9788bbc3e215fb9f2d"
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
@@ -207,7 +207,7 @@ shippingService:
   name: shippingservice
   image:
     repository: ghcr.io/traipoap/shippingservice
-    name: "c8154c8"
+    name: "7fa857b061e07f5bc30a8d9788bbc3e215fb9f2d"
   resources:
     requests:
       cpu: 100m
