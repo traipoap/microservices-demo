@@ -1,0 +1,15 @@
+# Keep secrets and dev-only files out of the build context: the final
+# stage's COPY . . can only copy what survives this file.
+.git/
+.env
+.env.*
+*secret*
+*credential*
+*.pem
+*.key
+Dockerfile*
+__pycache__/
+*.pyc
+requirements.in
+genproto.sh
+email_client.py
