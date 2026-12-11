@@ -1,0 +1,78 @@
+# ── Cluster-side signature enforcement — closes the loop ─────────────
+# The CI pipeline (.github/workflows/ci-cd-pipeline.yml) signs every
+# verified image keyless (cosign + Sigstore OIDC). This policy makes the
+# cluster refuse (or at least report) anything the pipeline did not sign,
+# so a hand-pushed or tampered image can never run.
+#
+# Schema: adapted from the official kyverno/policies sample
+# other-ivpol/verify-cosign-keyless (ImageValidatingPolicy, Kyverno ≥ 1.20).
+# On older Kyverno use the ClusterPolicy verifyImages equivalent for your
+# installed version.
+#
+# BEFORE APPLYING — replace:
+#   1. the image glob under matchImageReferences with your registry pattern
+#   2. the OIDC identity subject below with your workflow's identity:
+#      https://github.com/<owner>/<repo>/.github/workflows/<file>.yml@refs/heads/<branch>
+#      (a PR-triggered run presents @refs/pull/N/merge — add those too)
+#
+# Default validationActions is Audit (report only, never blocks). Switch
+# to Enforce once the policy report is clean:
+#   kubectl apply -f kyverno/verify-cosign-keyless.yaml
+#   kubectl get policyreport -A   # review findings before flipping to Enforce
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-cosign-keyless
+  annotations:
+    policies.kyverno.io/title: Verify Cosign Keyless Signatures (traipoap)
+    policies.kyverno.io/category: Software Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/minversion: 1.20.0
+    policies.kyverno.io/description: >-
+      Verify Cosign keyless signatures against an exact GitHub Actions
+      identity and OIDC issuer, including transparency-log verification.
+      Matching container images are pinned to digests. Audit mode reports
+      failures without blocking workloads.
+spec:
+  validationActions:
+    - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+  matchImageReferences:
+    # Only pipeline-published images are verified; third-party base images
+    # (busybox, redis) are intentionally not matched.
+    - glob: ghcr.io/traipoap/*
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: false
+    required: true
+  attestors:
+    - name: github
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              # Workflow identity for runs on develop (the promotion path).
+              # Add more identities for other branches / PR refs as needed.
+              subject: https://github.com/traipoap/microservices-demo/.github/workflows/ci-cd-pipeline.yml@refs/heads/develop
+        ctlog:
+          url: https://rekor.sigstore.dev
+  variables:
+    - name: allImages
+      expression: images.?containers.orValue([]) + images.?initContainers.orValue([]) + images.?ephemeralContainers.orValue([])
+  validations:
+    - expression: variables.allImages.map(image, verifyImageSignatures(image, [attestors.github])).all(count, count > 0)
+      message: Images must be signed by the trusted GitHub Actions workflow.
