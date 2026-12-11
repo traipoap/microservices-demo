@@ -42,7 +42,7 @@ spec:
                 - ALL
             privileged: false
             readOnlyRootFilesystem: true
-          image: ghcr.io/traipoap/checkoutservice:6bba9e6bec8d4ff52218a4d265adec501e40d3fa
+          image: ghcr.io/traipoap/checkoutservice:0fc024f22e936c7b93731b2c43ab5b1a13109757
           ports:
           - containerPort: 5050
           readinessProbe:
