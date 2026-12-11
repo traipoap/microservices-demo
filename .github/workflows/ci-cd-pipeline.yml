@@ -13,6 +13,9 @@ on:
   push:
     branches:
       - develop
+  # Manual run / incident re-promotion: change detection diffs against
+  # main, and the deploy stage promotes when the run targets develop.
+  workflow_dispatch: {}
 
 # Serialize runs per branch so rapid pushes don't race; cancel superseded PR runs.
 concurrency:
@@ -102,6 +105,7 @@ jobs:
   # Stage 2 — one parallel lane per changed service (fail-fast: false;
   # Stage 3 fan-in decides all-or-nothing).
   # Order: Test → SonarQube → Trivy FS → Build → Trivy Image+SARIF → Push
+  #        → Digest/SBOM → Sign → Receipt
   # NOTE: `matrix` is unavailable in job-level `if` and output keys must be
   # static → job gate uses `changed_services`; each leg self-gates via
   # steps.gate.outputs.changed (step-level if may use matrix.service).
@@ -212,6 +216,7 @@ jobs:
         uses: SonarSource/sonarqube-quality-gate-action@v1.2.1
         timeout-minutes: 2
         env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       # ---- 3) Trivy FS scan (SCA + misconfiguration + secrets) ----
@@ -376,24 +381,85 @@ jobs:
         if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
         run: cosign sign --yes "${{ steps.image.outputs.image }}"
 
-      # ---- 8) Record lane success — the receipt the fan-in promotes on ----
+      # ---- 8) Resolve the immutable digest of the pushed image ----
+      # Registry-authoritative: imagetools asks the registry itself, unlike
+      # the daemon's RepoDigests view (which can disagree after a buildx
+      # push — see the sign step above). The digest — not the tag — is
+      # what Stage 3 pins in the manifests, so a rewritten tag can never
+      # change what a promotion deploys. Best-effort: falls back to the
+      # :SHA tag ref, so a lookup failure can never break the lane.
+      - name: "Resolve pushed image digest"
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
+        id: digest
+        continue-on-error: true
+        run: |
+          raw="$(docker buildx imagetools inspect '${{ steps.image.outputs.image }}' --format '{{ json . }}' 2>/dev/null || echo '{}')"
+          digest="$(printf '%s' "$raw" | jq -r '(.Manifest.Digest // .Digest // (.Manifests[0].Digest // empty))' 2>/dev/null || true)"
+          ref='${{ steps.image.outputs.image }}'
+          case "$digest" in
+            sha256:*) ref='${{ steps.image.outputs.image }}@${digest}' ;;
+          esac
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+          echo "immutable ref: ${ref}"
+
+      # ---- 9) SBOM (CycloneDX) + attach to the registry ----
+      # Supply-chain completeness: the image is already verified and pushed;
+      # SBOM generation/attachment is enrichment, so both steps are
+      # best-effort (continue-on-error) and can never block promotion.
+      # Trivy reuses the docker credential store from the login step.
+      - name: "Generate SBOM (CycloneDX)"
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
+        continue-on-error: true
+        run: |
+          trivy image --format cyclonedx --output "sbom-${{ matrix.service }}.json" \
+            '${{ steps.image.outputs.image }}'
+
+      - name: "Attach SBOM to image (cosign, keyless)"
+        if: steps.gate.outputs.changed == 'true' && steps.trivy_image.conclusion == 'success'
+        continue-on-error: true
+        env:
+          COSIGN_YES: "true"
+        run: |
+          if [ -s "sbom-${{ matrix.service }}.json" ]; then
+            cosign attach sbom --sbom "sbom-${{ matrix.service }}.json" '${{ steps.image.outputs.image }}'
+          fi
+
+      # ---- 10) Record lane success — the receipt the fan-in promotes on ----
       # `success()` here = every step in this lane passed (test, SAST, SCA,
-      # build, image gate, push, sign). Unchanged lanes (gate false) and
-      # failed lanes never reach this, so the artifact set in Stage 3 is
-      # exactly "changed + complete". Artifacts are used instead of job
-      # outputs because matrix legs can't write distinct job-output keys
-      # reliably (last leg wins); artifact names are unique per leg.
+      # build, image gate, push, sign). The explicit gate condition is
+      # LOAD-BEARING: `success()` is also true when the gate step was
+      # SKIPPED (skipped ≠ failed), so without it an unchanged service
+      # would still upload a receipt — and since the Stage 3 bump sed now
+      # matches qualified refs, that receipt would promote a :SHA tag that
+      # was never built for this service. Artifacts are used instead of
+      # job outputs because matrix legs can't write distinct job-output
+      # keys reliably (last leg wins); names are unique per leg.
+      # The receipt carries the immutable ref (digest when resolvable,
+      # else the :SHA tag) that Stage 3 pins in the manifests.
       - name: "Record promoted service"
-        if: success()
-        run: echo "promoted" > lane-status.txt
+        if: success() && steps.gate.outputs.changed == 'true'
+        run: |
+          ref='${{ steps.digest.outputs.ref }}'
+          [ -n "$ref" ] || ref='${{ steps.image.outputs.image }}'
+          echo "$ref" > lane-status.txt
 
       - name: "Upload lane status marker"
-        if: success()
-        uses: actions/upload-artifact@v6
+        if: success() && steps.gate.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: lane-status-${{ matrix.service }}
           path: lane-status.txt
           retention-days: 1
+
+      - name: "Upload SBOM artifact"
+        if: success() && steps.gate.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ matrix.service }}
+          path: sbom-${{ matrix.service }}.json
+          retention-days: 30
+          if-no-files-found: ignore
 
   # Stage 3 — Fan-in: promote the services whose lanes completed.
   # Per-service promotion: a failed lane blocks only that service — the
@@ -410,7 +476,7 @@ jobs:
     # The hard gates (secret scan, change detection) still have to pass.
     if: >-
       always() &&
-      github.event_name == 'push' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/develop' &&
       needs.secret-scan.result == 'success' &&
       needs.detect-changes.result == 'success'
@@ -426,13 +492,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Resolve image reference
-        id: image
-        run: |
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          echo "prefix=${REGISTRY}/${owner}" >> "$GITHUB_OUTPUT"
-          echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       # Each completed lane uploads `lane-status-<service>` (see Stage 2).
       # That artifact set IS the promotion list: unchanged and failed
@@ -467,8 +526,8 @@ jobs:
           git checkout -B main origin/main
           git merge origin/develop --no-edit -m "chore: promote verified develop into main"
 
-      # 2) Bump completed services' image tags, commit + push main once.
-      - name: "Bump image tags & push main (single push)"
+      # 2) Bump completed services' image refs, commit + push main once.
+      - name: "Bump image refs & push main (single push)"
         if: steps.promoted.outputs.services != ''
         run: |
           for svc in ${{ steps.promoted.outputs.services }}; do
@@ -477,9 +536,19 @@ jobs:
               echo "no kubernetes-manifests entry for ${svc} — skipping"
               continue
             fi
-            # Indentation varies across manifests — anchor on any whitespace + exact name.
-            sed -i -E "s|^([[:space:]]+)image: ${svc}\$|\1image: ${{ steps.image.outputs.prefix }}/${svc}:${{ steps.image.outputs.tag }}|" "$manifest"
-            echo "bumped ${manifest}"
+            ref="$(cat "lane-status/lane-status-${svc}/lane-status.txt" 2>/dev/null || true)"
+            if [ -z "$ref" ]; then
+              echo "no image ref in lane receipt for ${svc} — skipping"
+              continue
+            fi
+            # Indentation varies across manifests — anchor on any whitespace +
+            # the exact service name. The optional middle group tolerates a
+            # registry/owner prefix; the optional tail group tolerates :tag
+            # or @sha256:... forms, so re-promotions stay idempotent. (The
+            # old name-anchored pattern only ever matched the very first
+            # bump — every later promotion was a silent no-op.)
+            sed -i -E "s#^([[:space:]]+)image:[[:space:]]*([^[:space:]]*/)?${svc}([:@][^[:space:]]*)?\$#\1image: ${ref}#" "$manifest"
+            echo "bumped ${manifest} -> ${ref}"
           done
 
           if git diff --quiet; then
