@@ -112,8 +112,10 @@ task adServiceClient(type: CreateStartScripts) {
     //          ["-agentpath:/opt/cprof/profiler_java_agent.so=-cprof_service=adserviceclient,-cprof_service_version=1.0.0"]
 }
 
-applicationDistribution.into('bin') {
-    from(adService)
-    from(adServiceClient)
-    fileMode = 0755
+// Gradle 9 removed `applicationDistribution`; use the `distributions` API instead.
+distributions.main.contents {
+    into('bin') {
+        from(adService)
+        from(adServiceClient)
+    }
 }
