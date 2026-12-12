@@ -77,7 +77,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/loadgenerator:73064e81dd86f44edc8d8d7d17428edaa5a0cbf1
+        image: ghcr.io/traipoap/loadgenerator:9ee2605be47a8ecc5c784bb4798868863131c831
         env:
         - name: FRONTEND_ADDR
           value: "frontend:80"

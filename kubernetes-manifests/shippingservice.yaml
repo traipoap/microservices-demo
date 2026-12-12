@@ -42,7 +42,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/shippingservice:7fa857b061e07f5bc30a8d9788bbc3e215fb9f2d
+        image: ghcr.io/traipoap/shippingservice:9ee2605be47a8ecc5c784bb4798868863131c831
         ports:
         - containerPort: 50051
         env:
