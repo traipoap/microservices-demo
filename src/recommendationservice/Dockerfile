@@ -46,9 +46,12 @@ FROM base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+# CVE-2025-47273 (GHSA-5rjg-fvgr-3xxf): setuptools < 78.1.1 has a path
+# traversal in PackageIndex.download => arbitrary file write. Pin patched.
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/*
+    && rm -rf /var/cache/apk/* \
+    && pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
 
 # get packages
 WORKDIR /recommendationservice
