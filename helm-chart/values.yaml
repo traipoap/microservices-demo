@@ -152,7 +152,7 @@ loadGenerator:
   name: loadgenerator
   image:
     repository: ghcr.io/traipoap/loadgenerator
-    name: "51a3157963c7f42ede861fb249ee90722915d886"
+    name: "572224b16fd337dc874aa3316c6d091f1d863a5b"
   checkFrontendInitContainer: true
   resources:
     requests:
