@@ -207,7 +207,7 @@ shippingService:
   name: shippingservice
   image:
     repository: ghcr.io/traipoap/shippingservice
-    name: "7fa857b061e07f5bc30a8d9788bbc3e215fb9f2d"
+    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
   resources:
     requests:
       cpu: 100m
