@@ -37,8 +37,11 @@ FROM eclipse-temurin:25.0.4_7-jre-alpine@sha256:3137541deb3cac6626b5d9a4a2187bc0
 #     | tar xzv -C /opt/cprof && \
 #     rm -rf profiler_java_agent.tar.gz
 
+# Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
+USER 1000:1000
+
 WORKDIR /app
-COPY --from=builder /app .
+COPY --chown=1000:1000 --from=builder /app .
 
 EXPOSE 9555
 ENTRYPOINT ["/app/build/install/hipstershop/bin/AdService"]
