@@ -21,8 +21,11 @@ WORKDIR /app
 
 COPY ["build.gradle", "gradlew", "./"]
 COPY gradle gradle
+
+RUN apk add --no-cache ca-certificates && update-ca-certificates
+
 RUN chmod +x gradlew
-RUN ./gradlew wrapper --gradle-version 9.9.4
+# RUN ./gradlew wrapper --gradle-version 9.9.4
 RUN ./gradlew downloadRepos
 
 COPY . .
