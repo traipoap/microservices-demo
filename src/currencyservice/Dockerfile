@@ -18,8 +18,9 @@
 #   Bump deliberately — a moved tag silently breaks reproducibility.
 # • References are digest-only (no tag@digest pair — SonarQube flags both;
 #   the tag lives in the comment above each FROM).
-# • Non-root: uid/gid 1000 (app user) matches runAsUser/runAsGroup in the
-#   kubernetes-manifests.
+# • Non-root: numeric uid/gid 1000 (matches runAsUser/runAsGroup in the
+#   kubernetes-manifests and the USER 1000:1000 convention used by the other
+#   services; the node base image already provides this uid via its `node` user).
 # • exec-form ENTRYPOINT (proper signal handling); EXPOSE documents port.
 
 # Define a default value so it's not empty if the builder fails to provide it
@@ -46,23 +47,23 @@ RUN npm install --omit=dev
 # `apk add nodejs` version).
 FROM --platform=$BUILDPLATFORM node@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 
-RUN addgroup -S -g 1000 app && adduser -S -G app -u 1000 app
-
 WORKDIR /usr/src/app
 
-COPY --from=builder --chown=app:app /usr/src/app/node_modules ./node_modules
+# Non-root user (numeric UID/GID; the node alpine image already maps uid/gid
+# 1000 to its built-in `node` user). 1000 matches runAsUser in the k8s manifests.
+USER 1000:1000
+
+COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 
 # Copy only the files the server needs at runtime — not the whole build
 # context. This keeps dev/build files (client.js, genproto.sh,
 # package-lock.json, local notes, etc.) out of the image.
-COPY --chown=app:app \
+COPY --chown=1000:1000 \
     package.json \
     server.js \
     data/ \
     proto/ \
     ./
-
-USER app
 
 LABEL org.opencontainers.image.title="currencyservice" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
