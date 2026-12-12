@@ -15,8 +15,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:27.0.1.1_4-jdk-alpine-3.24
- AS builder
+FROM --platform=$BUILDPLATFORM eclipse-temurin:27.0.1.1_4-jdk-alpine-3.24 AS builder
 
 WORKDIR /app
 
