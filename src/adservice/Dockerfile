@@ -28,11 +28,14 @@ COPY ["build.gradle", "gradlew", "./"]
 COPY gradle gradle
 
 RUN chmod +x gradlew
-RUN ./gradlew downloadRepos
+# Cache the Gradle home (wrapper distribution + resolved dependencies) in a
+# BuildKit cache mount so repeated builds don't re-download everything from
+# Maven Central, which can trigger HTTP 429 "Too Many Requests" rate limiting.
+RUN --mount=type=cache,target=/root/.gradle ./gradlew downloadRepos
 
 COPY . .
 RUN chmod +x gradlew
-RUN ./gradlew installDist
+RUN --mount=type=cache,target=/root/.gradle ./gradlew installDist
 
 FROM eclipse-temurin:27.0.1.1_4-jre-alpine-3.24
 
