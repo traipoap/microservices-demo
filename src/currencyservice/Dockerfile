@@ -27,7 +27,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # node:26.14.0-alpine3.25 @ sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
-FROM --platform=$BUILDPLATFORM node@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
+FROM --platform=$BUILDPLATFORM node@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -45,7 +45,7 @@ RUN npm install --omit=dev
 # node:26.14.0-alpine3.25 @ sha256:454d0b04... — same digest as the builder:
 # the runtime Node ABI always matches the compiled native deps (no floating
 # `apk add nodejs` version).
-FROM --platform=$BUILDPLATFORM node@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+FROM --platform=$BUILDPLATFORM node@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392
 
 WORKDIR /usr/src/app
 
