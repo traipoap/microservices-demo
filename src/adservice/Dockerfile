@@ -15,7 +15,12 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:27.0.1.1_4-jdk-alpine-3.24 AS builder
+# The builder stage must use a glibc-based image (not alpine/musl): the
+# protoc-gen-grpc-java native plugin downloaded by the protobuf Gradle plugin is
+# a glibc-linked Linux binary, so it cannot be executed on a musl (alpine) base.
+# The final runtime stage stays on alpine JRE, which is fine because the native
+# plugin is only needed at build time (generateProto), not at runtime.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:27.0.1.1_4-jdk AS builder
 
 WORKDIR /app
 
