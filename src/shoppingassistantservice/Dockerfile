@@ -25,7 +25,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # python:3.14.7-slim @ sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
-FROM --platform=$BUILDPLATFORM python@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d AS base
+FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
 
 FROM base AS builder
 
@@ -41,15 +41,11 @@ FROM base
 # Enable unbuffered logging
 ENV PYTHONUNBUFFERED=1
 
-# CVE-2025-47273 (GHSA-5rjg-fvgr-3xxf): setuptools < 78.1.1 has a path
-# traversal in PackageIndex.download => arbitrary file write. Pin patched.
-RUN pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
-
 # get packages
 WORKDIR /shoppingassistantservice
 
 # Grab packages from builder
-COPY --from=builder /usr/local/lib/python3.14/ /usr/local/lib/python3.14/
+COPY --from=builder /usr/local/lib/python3.12/ /usr/local/lib/python3.12/
 
 # Add the application
 COPY . .

@@ -26,7 +26,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # python:3.14.7-alpine @ sha256:9e9fde4d32eedce0b661d9ab91e826b62dddf28e928c230ec55f1866cac66b01
-FROM --platform=$BUILDPLATFORM python@sha256:9e9fde4d32eedce0b661d9ab91e826b62dddf28e928c230ec55f1866cac66b01 AS base
+FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
 
 FROM base AS builder
 
@@ -50,14 +50,12 @@ ENV PYTHONUNBUFFERED=1
 # traversal in PackageIndex.download => arbitrary file write. Pin patched.
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/* \
-    && pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
-
+    && rm -rf /var/cache/apk/*
 # get packages
 WORKDIR /recommendationservice
 
 # Grab packages from builder
-COPY --from=builder /usr/local/lib/python3.14/ /usr/local/lib/python3.14/
+COPY --from=builder /usr/local/lib/python3.12/ /usr/local/lib/python3.12/
 
 # Add the application
 COPY . .

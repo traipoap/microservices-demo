@@ -26,7 +26,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # python:3.15.3-alpine3.25 @ sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3
-FROM --platform=$BUILDPLATFORM python@sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3 AS base
+FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
 
 FROM base AS builder
 
@@ -49,9 +49,8 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/* \
-    && pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
-
+    && rm -rf /var/cache/apk/* 
+    
 WORKDIR /loadgen
 
 COPY --from=builder /install /usr/local
