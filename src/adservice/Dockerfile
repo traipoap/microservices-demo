@@ -27,6 +27,8 @@ WORKDIR /app
 COPY ["build.gradle", "gradlew", "./"]
 COPY gradle gradle
 
+RUN apt update -y && apt upgrade -y
+
 RUN chmod +x gradlew
 # Cache the Gradle home (wrapper distribution + resolved dependencies) in a
 # BuildKit cache mount so repeated builds don't re-download everything from
@@ -46,8 +48,10 @@ FROM eclipse-temurin:27.0.1.1_4-jre-alpine-3.24
 #     | tar xzv -C /opt/cprof && \
 #     rm -rf profiler_java_agent.tar.gz
 
+RUN apk update
 # Non-root user (distroless has no user DB => numeric UID); 1000 matches runAsUser in kubernetes-manifests.
 USER 1000:1000
+
 
 WORKDIR /app
 COPY --chown=1000:1000 --from=builder /app .
