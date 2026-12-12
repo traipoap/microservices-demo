@@ -86,7 +86,7 @@ checkoutService:
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/checkoutservice
-    name: "0fc024f22e936c7b93731b2c43ab5b1a13109757"
+    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
   resources:
     requests:
       cpu: 100m
@@ -125,7 +125,7 @@ frontend:
   name: frontend
   image:
     repository: ghcr.io/traipoap/frontend
-    name: "0fc024f22e936c7b93731b2c43ab5b1a13109757"
+    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
