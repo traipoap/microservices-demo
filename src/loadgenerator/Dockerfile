@@ -51,29 +51,14 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-    && python3 -m pip install --upgrade pip setuptools \
->>>>>>> 2d35abe9 (chore: update Dockerfile to upgrade pip and setuptools using pip instead of apk)
-    && rm -rf /var/cache/apk/*
-
-WORKDIR /loadgen
-=======
     && rm -rf /var/cache/apk/* \
-    && pip install --upgrade pip setuptools
-=======
-    && apk upgrade --no-cache py3-setuptools \
-    && rm -rf /var/cache/apk/*
->>>>>>> 61d02bd2 (chore: update Dockerfile to use python:alpine3.25 and upgrade setuptools)
-
-    WORKDIR /loadgen
->>>>>>> 09ac1870 (chore: optimize Dockerfile by removing redundant apk cache cleanup and upgrading pip)
-=======
-    && pip install --no-cache-dir --upgrade pip setuptools \
-    && rm -rf /var/cache/apk/*
+    && rm -rf /usr/lib/python*/site-packages/setuptools* \
+           /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/lib/python*/ensurepip \
+           /usr/local/lib/python*/ensurepip \
+           /root/.cache \
+           /tmp/* && \
+    python3 -m pip install --no-cache-dir --upgrade pip setuptools
 
 WORKDIR /loadgen
 >>>>>>> 08ff308a (chore: update Dockerfile to install pip and setuptools using pip and python3)
