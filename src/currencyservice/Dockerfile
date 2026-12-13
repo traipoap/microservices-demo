@@ -64,13 +64,11 @@ COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 # Copy only the files the server needs at runtime — not the whole build
 # context. This keeps dev/build files (client.js, genproto.sh,
 # package-lock.json, local notes, etc.) out of the image.
-COPY --chown=1000:1000 --chmod=775 package.json \
-    client.js \
-    genproto.sh \
-    server.js \
-    data/ \
-    proto/ \
-    ./
+COPY --chown=1000:1000 --chmod=775 package.json .
+COPY --chown=1000:1000 --chmod=775 genproto.sh .
+COPY --chown=1000:1000 --chmod=775 server.js .
+COPY --chown=1000:1000 --chmod=775 data/ .
+COPY --chown=1000:1000 --chmod=775 proto/ .
 
 LABEL org.opencontainers.image.title="currencyservice" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \

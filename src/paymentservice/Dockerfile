@@ -59,13 +59,12 @@ USER 1000:1000
 
 COPY --chown=1000:1000 --from=builder /usr/src/app/node_modules ./node_modules
 
-COPY --chown=1000:1000 --chmod=775 package.json \
-    charge.js \
-    index.js \
-    logger.js \
-    server.js \
-    proto/ \
-    ./
+COPY --chown=1000:1000 --chmod=775 package.json .
+COPY --chown=1000:1000 --chmod=775 charge.js .
+COPY --chown=1000:1000 --chmod=775 index.js .
+COPY --chown=1000:1000 --chmod=775 logger.js .
+COPY --chown=1000:1000 --chmod=775 server.js .
+COPY --chown=1000:1000 --chmod=775 proto/ .
 
 LABEL org.opencontainers.image.title="paymentservice" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
