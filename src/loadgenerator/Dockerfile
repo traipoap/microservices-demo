@@ -47,9 +47,16 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
+<<<<<<< HEAD
     && rm -rf /var/cache/apk/*
 
 WORKDIR /loadgen
+=======
+    && rm -rf /var/cache/apk/* \
+    && pip install --upgrade pip
+
+    WORKDIR /loadgen
+>>>>>>> 09ac1870 (chore: optimize Dockerfile by removing redundant apk cache cleanup and upgrading pip)
 
 USER 1000:1000
 
