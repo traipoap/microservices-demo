@@ -47,7 +47,7 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && apk upgrade --no-cache py3-setuptools \
+    && python3 -m pip install --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
     WORKDIR /loadgen
