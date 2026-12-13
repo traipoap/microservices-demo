@@ -55,6 +55,9 @@ USER 1000:1000
 
 COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 
+RUN apk update && apk upgrade --no-cache \
+    && npm install -g npm@latest && npm cache clean --force
+
 # Copy only the files the server needs at runtime — not the whole build
 # context. This keeps dev/build files (client.js, genproto.sh,
 # package-lock.json, local notes, etc.) out of the image.
