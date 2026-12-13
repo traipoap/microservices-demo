@@ -60,7 +60,7 @@ adService:
   name: adservice
   image:
     repository: ghcr.io/traipoap/adservice
-    name: "481d4e507cde3f0768cc47e74fe74eadf9ccd240"
+    name: "3ba8e92a47cb885428afcf079b41b1591f8960fd"
   resources:
     requests:
       cpu: 200m
@@ -99,7 +99,7 @@ currencyService:
   name: currencyservice
   image:
     repository: ghcr.io/traipoap/currencyservice
-    name: "c8154c8"
+    name: "3ba8e92a47cb885428afcf079b41b1591f8960fd"
   resources:
     requests:
       cpu: 100m
