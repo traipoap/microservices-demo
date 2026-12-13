@@ -58,11 +58,16 @@ class HipsterShopServer {
     const server = this.server 
     const port = this.port
     server.bindAsync(
-      `[::]:${port}`,
+      `0.0.0.0:${port}`,
       grpc.ServerCredentials.createInsecure(),
-      function () {
-        logger.info(`PaymentService gRPC server started on port ${port}`);
-        server.start();
+      function (err, boundPort) {
+        if (err) {
+          logger.error(`PaymentService gRPC server failed to bind: ${err}`);
+          process.exit(1);
+        }
+        // bindAsync starts the server itself — the deprecated server.start()
+        // call is omitted (see currencyservice/server.js for details).
+        logger.info(`PaymentService gRPC server started on port ${boundPort}`);
       }
     );
   }

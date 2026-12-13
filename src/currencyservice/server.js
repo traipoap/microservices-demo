@@ -186,13 +186,20 @@ function main () {
   server.addService(healthProto.Health.service, {check});
 
   server.bindAsync(
-    `[::]:${PORT}`,
+    `0.0.0.0:${PORT}`,
     grpc.ServerCredentials.createInsecure(),
-    function() {
-      logger.info(`CurrencyService gRPC server started on port ${PORT}`);
-      server.start();
+    function(err, port) {
+      if (err) {
+        logger.error(`CurrencyService gRPC server failed to bind: ${err}`);
+        process.exit(1);
+      }
+      // bindAsync starts the server itself — the deprecated server.start()
+      // call is omitted (it throws "server must be bound in order to start"
+      // when the bind failed; the bind target used to be '[::]' which fails
+      // on pod netns without IPv6 — 0.0.0.0 matches the IPv4 ClusterIP).
+      logger.info(`CurrencyService gRPC server started on port ${port}`);
     },
-   );
+  );
 }
 
 main();

@@ -145,7 +145,7 @@ if __name__ == "__main__":
 
     # start server
     logger.info("listening on port: " + port)
-    server.add_insecure_port('[::]:'+port)
+    server.add_insecure_port('0.0.0.0:'+port)  # IPv4 wildcard — '[::]' fails on pod netns without IPv6
     server.start()
 
     # keep alive
