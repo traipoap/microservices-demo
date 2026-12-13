@@ -25,8 +25,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-# python:3.15.3-alpine3.25 @ sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
-FROM --platform=$BUILDPLATFORM python@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS base
+FROM --platform=$BUILDPLATFORM python:alpine3.25 AS base
 
 FROM base AS builder
 
@@ -48,8 +47,8 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/* \
-    && pip install --upgrade pip setuptools
+    && apk upgrade --no-cache py3-setuptools \
+    && rm -rf /var/cache/apk/*
 
     WORKDIR /loadgen
 
