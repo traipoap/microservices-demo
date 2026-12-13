@@ -13,15 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# ── Hardened build ─────────────────────────────────────────────────────────
-# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
-#   Bump deliberately — a moved tag silently breaks reproducibility.
-# • References are digest-only (no tag@digest pair — SonarQube flags both;
-#   the tag lives in the comment above each FROM).
-# • Non-root: uid/gid 1000 matches runAsUser/runAsGroup in the
-#   kubernetes-manifests.
-# • exec-form ENTRYPOINT (proper signal handling); EXPOSE documents port.
-
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
