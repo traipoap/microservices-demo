@@ -14,19 +14,19 @@
 # limitations under the License.
 
 # ── Hardened build ─────────────────────────────────────────────────────────
-# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
-#   Bump deliberately — a moved tag silently breaks reproducibility.
-# • References are digest-only (no tag@digest pair — SonarQube flags both;
-#   the tag lives in the comment above each FROM).
-# • Non-root: uid/gid 1000 matches runAsUser/runAsGroup in the
-#   kubernetes-manifests.
-# • exec-form ENTRYPOINT (proper signal handling).
+# • Base image pinned by digest (multi-arch list, fetched 2026-12-11 and
+#   verified against the registry for python:3.15.3-alpine3.25). Digest-only
+#   reference (no tag@digest pair — SonarQube flags both; the tag lives in
+#   the comment above the FROM). Bump deliberately — a moved tag silently
+#   breaks reproducibility.
+# • Non-root: uid/gid 1000 matches runAsUser in the kubernetes-manifests.
+# • exec-form ENTRYPOINT; locust runs --headless => no listening port to EXPOSE.
 
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-# python:3.15.3-alpine3.25 @ sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3
-FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
+# python:3.15.3-alpine3.25 @ sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+FROM --platform=$BUILDPLATFORM python@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS base
 
 FROM base AS builder
 
@@ -53,17 +53,17 @@ RUN apk update \
     
 WORKDIR /loadgen
 
-COPY --from=builder /install /usr/local
+USER 1000:1000
+
+COPY --chown=root:root --chmod=775 --from=builder /install /usr/local
 
 # Add application code.
-COPY locustfile.py .
-COPY entrypoint.sh .
+COPY --chown=root:root --chmod=775 locustfile.py .
+COPY --chown=root:root --chmod=775 entrypoint.sh .
+COPY --chown=1000:1000 --chmod=775 requirements.in .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True
-
-# Non-root user; uid/gid 1000 matches runAsUser in kubernetes-manifests.
-USER 1000:1000
 
 LABEL org.opencontainers.image.title="loadgenerator" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
