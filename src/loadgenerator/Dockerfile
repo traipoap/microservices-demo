@@ -54,6 +54,7 @@ RUN apk update \
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
     && python3 -m pip install --upgrade pip setuptools \
 >>>>>>> 2d35abe9 (chore: update Dockerfile to upgrade pip and setuptools using pip instead of apk)
@@ -70,6 +71,13 @@ WORKDIR /loadgen
 
     WORKDIR /loadgen
 >>>>>>> 09ac1870 (chore: optimize Dockerfile by removing redundant apk cache cleanup and upgrading pip)
+=======
+    && pip install --no-cache-dir --upgrade pip setuptools \
+    && python3 -m pip install --no-cache-dir --upgrade pip setuptools \
+    && rm -rf /var/cache/apk/*
+
+WORKDIR /loadgen
+>>>>>>> 08ff308a (chore: update Dockerfile to install pip and setuptools using pip and python3)
 
 USER 1000:1000
 
