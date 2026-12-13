@@ -166,7 +166,7 @@ paymentService:
   name: paymentservice
   image:
     repository: ghcr.io/traipoap/paymentservice
-    name: "c8154c8"
+    name: "5435efa6dc2d526e51ff721812b95824e0fcf698"
   resources:
     requests:
       cpu: 100m
