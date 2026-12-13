@@ -99,7 +99,7 @@ currencyService:
   name: currencyservice
   image:
     repository: ghcr.io/traipoap/currencyservice
-    name: "f5d3f9fa39464b942580b3352f6bc141915dda51"
+    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
   resources:
     requests:
       cpu: 100m
@@ -152,7 +152,7 @@ loadGenerator:
   name: loadgenerator
   image:
     repository: ghcr.io/traipoap/loadgenerator
-    name: "814d13763f3a0f5b2e9d7d498bbec138d630e1b0"
+    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
   checkFrontendInitContainer: true
   resources:
     requests:
@@ -166,7 +166,7 @@ paymentService:
   name: paymentservice
   image:
     repository: ghcr.io/traipoap/paymentservice
-    name: "f5d3f9fa39464b942580b3352f6bc141915dda51"
+    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
   resources:
     requests:
       cpu: 100m
