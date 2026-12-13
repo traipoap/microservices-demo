@@ -53,6 +53,10 @@ RUN apk update \
     && apk add --no-cache libstdc++ \
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+    && python3 -m pip install --upgrade pip setuptools \
+>>>>>>> 2d35abe9 (chore: update Dockerfile to upgrade pip and setuptools using pip instead of apk)
     && rm -rf /var/cache/apk/*
 
 WORKDIR /loadgen
