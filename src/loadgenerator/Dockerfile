@@ -13,11 +13,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ── Hardened build ─────────────────────────────────────────────────────────
+# • Base image pinned by digest (multi-arch list, fetched 2026-12-11 and
+#   verified against the registry for python:3.15.3-alpine3.25). Digest-only
+#   reference (no tag@digest pair — SonarQube flags both; the tag lives in
+#   the comment above the FROM). Bump deliberately — a moved tag silently
+#   breaks reproducibility.
+# • Non-root: uid/gid 1000 matches runAsUser in the kubernetes-manifests.
+# • exec-form ENTRYPOINT; locust runs --headless => no listening port to EXPOSE.
+
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-# python:3.15.3-alpine3.25 @ sha256:b46dfd4fb463bacd6f036b9d3aa7022cd407eefcee67e238ae25d8ce5817b4e3
-FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
+# python:3.15.3-alpine3.25 @ sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+FROM --platform=$BUILDPLATFORM python@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS base
 
 FROM base AS builder
 
@@ -49,9 +58,9 @@ USER 1000:1000
 COPY --chown=1000:1000 --from=builder /install /usr/local
 
 # Add application code.
-COPY locustfile.py .
-COPY entrypoint.sh .
-COPY requirements.in .
+COPY --chown=1000:1000 locustfile.py .
+COPY --chown=1000:1000 entrypoint.sh .
+COPY --chown=1000:1000 requirements.in .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True

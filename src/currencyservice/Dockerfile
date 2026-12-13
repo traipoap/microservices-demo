@@ -13,10 +13,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ── Hardened build ─────────────────────────────────────────────────────────
+# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
+#   References are digest-only (no tag@digest pair — SonarQube flags both;
+#   the tag lives in the comment above each FROM). Bump deliberately.
+# • Non-root: uid/gid 1000 matches runAsUser/runAsGroup in the
+#   kubernetes-manifests (the node alpine image maps 1000 to `node`).
+# • exec-form ENTRYPOINT (proper signal handling); EXPOSE documents port.
+
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
+# node:26.14.0-alpine3.25 @ sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
+FROM --platform=$BUILDPLATFORM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -31,7 +40,10 @@ COPY package*.json ./
 
 RUN npm install --omit=dev
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25
+# node:26.14.0-alpine3.25 @ sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
+# — same digest as the builder: the runtime Node ABI always matches the
+# compiled native deps (no floating version drift).
+FROM --platform=$BUILDPLATFORM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 
 RUN apk update && apk upgrade --no-cache \
     && rm -rf /usr/local/lib/node_modules/npm \

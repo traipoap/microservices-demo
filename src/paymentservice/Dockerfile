@@ -25,8 +25,8 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-# node:24.20.0-alpine @ sha256:e67514e5d0f6c46656005e1b693b2ec9d52e80b641307de684d4a015ba7a4eaf
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS builder
+# node:26.14.0-alpine3.25 @ sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
+FROM --platform=$BUILDPLATFORM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 
 # Some packages (e.g. @google-cloud/profiler) require additional
 # deps for post-install scripts
@@ -41,10 +41,9 @@ COPY package*.json ./
 
 RUN npm install --omit=dev
 
-# node:24.20.0-alpine @ sha256:e67514e5... — same digest as the builder:
-# the runtime Node ABI always matches the compiled native deps (no floating
-# `apk add nodejs` version).
-FROM node:26.14.0-alpine3.25
+# node:26.14.0-alpine3.25 @ sha256:454d0b04... — same digest as the
+# builder: the runtime Node ABI always matches the compiled native deps.
+FROM node@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 
 RUN apk update && apk upgrade --no-cache \
     && rm -rf /usr/local/lib/node_modules/npm \
