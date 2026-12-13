@@ -38,7 +38,6 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache g++ linux-headers \
-    && pip install --no-cache-dir --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
 COPY requirements.txt .
