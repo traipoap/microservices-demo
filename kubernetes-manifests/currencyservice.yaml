@@ -43,7 +43,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/currencyservice:3ba8e92a47cb885428afcf079b41b1591f8960fd
+        image: ghcr.io/traipoap/currencyservice:f5d3f9fa39464b942580b3352f6bc141915dda51
         ports:
         - name: grpc
           containerPort: 7000

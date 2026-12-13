@@ -43,7 +43,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/paymentservice:f508e1f86904d2352e0faef1808c49ea1e0bd8fe
+        image: ghcr.io/traipoap/paymentservice:f5d3f9fa39464b942580b3352f6bc141915dda51
         ports:
         - containerPort: 50051
         env:
