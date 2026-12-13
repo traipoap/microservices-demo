@@ -35,8 +35,7 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache g++ linux-headers \
-    && rm -rf /var/cache/apk/* \
-    && pip install --upgrade pip
+    && rm -rf /var/cache/apk/*
 
 COPY requirements.txt .
 
@@ -49,9 +48,10 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/* 
-    
-WORKDIR /loadgen
+    && rm -rf /var/cache/apk/* \
+    && pip install --upgrade pip
+
+    WORKDIR /loadgen
 
 USER 1000:1000
 
