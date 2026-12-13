@@ -25,7 +25,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM python:alpine3.25 AS base
+FROM --platform=$BUILDPLATFORM python:3.12.16-alpine3.25 AS base
 
 FROM base AS builder
 
@@ -34,7 +34,6 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache g++ linux-headers \
-    && pip install --no-cache-dir --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
 COPY requirements.txt .
