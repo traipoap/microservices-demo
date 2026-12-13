@@ -43,7 +43,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/adservice:f508e1f86904d2352e0faef1808c49ea1e0bd8fe
+        image: ghcr.io/traipoap/adservice:3ba8e92a47cb885428afcf079b41b1591f8960fd
         ports:
         - containerPort: 9555
         env:
