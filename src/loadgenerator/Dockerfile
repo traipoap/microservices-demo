@@ -55,11 +55,11 @@ WORKDIR /loadgen
 
 USER 1000:1000
 
-COPY --chown=1000:1000 --chmod=775 --from=builder /install /usr/local
+COPY --chown=root:root --chmod=775 --from=builder /install /usr/local
 
 # Add application code.
-COPY --chown=1000:1000 --chmod=775 locustfile.py .
-COPY --chown=1000:1000 --chmod=775 entrypoint.sh .
+COPY --chown=root:root --chmod=775 locustfile.py .
+COPY --chown=root:root --chmod=775 entrypoint.sh .
 COPY --chown=1000:1000 --chmod=775 requirements.in .
 
 # enable gevent support in debugger
