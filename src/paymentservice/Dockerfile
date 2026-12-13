@@ -64,7 +64,11 @@ COPY --chown=1000:1000 --chmod=775 charge.js .
 COPY --chown=1000:1000 --chmod=775 index.js .
 COPY --chown=1000:1000 --chmod=775 logger.js .
 COPY --chown=1000:1000 --chmod=775 server.js .
-COPY --chown=1000:1000 --chmod=775 proto/ .
+# Directory sources MUST get a named dest subdir: COPY copies a directory's
+# CONTENTS into dest, not the directory itself — `COPY proto/ .` would
+# flatten demo.proto to /usr/src/app/demo.proto while index.js loads
+# '/proto/' (ENOENT at runtime).
+COPY --chown=1000:1000 --chmod=775 proto/ ./proto/
 
 LABEL org.opencontainers.image.title="paymentservice" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \

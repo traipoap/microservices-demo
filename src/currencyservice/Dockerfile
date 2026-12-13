@@ -67,8 +67,12 @@ COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 COPY --chown=1000:1000 --chmod=775 package.json .
 COPY --chown=root:root --chmod=775 genproto.sh .
 COPY --chown=1000:1000 --chmod=775 server.js .
-COPY --chown=1000:1000 --chmod=775 data/ .
-COPY --chown=1000:1000 --chmod=775 proto/ .
+# Directory sources MUST get a named dest subdir: COPY copies a directory's
+# CONTENTS into dest, not the directory itself — `COPY proto/ .` would
+# flatten demo.proto to /usr/src/app/demo.proto while server.js loads
+# './proto/demo.proto' (ENOENT at runtime).
+COPY --chown=1000:1000 --chmod=775 data/ ./data/
+COPY --chown=1000:1000 --chmod=775 proto/ ./proto/
 
 LABEL org.opencontainers.image.title="currencyservice" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \
