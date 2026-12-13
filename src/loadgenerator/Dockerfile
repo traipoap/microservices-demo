@@ -47,14 +47,7 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/* \
-    && rm -rf /usr/lib/python*/site-packages/setuptools* \
-           /usr/local/lib/python*/site-packages/setuptools* \
-           /usr/lib/python*/ensurepip \
-           /usr/local/lib/python*/ensurepip \
-           /root/.cache \
-           /tmp/* && \
-    python3 -m pip install --no-cache-dir --upgrade pip setuptools
+    && rm -rf /var/cache/apk/*
 
 WORKDIR /loadgen
 
