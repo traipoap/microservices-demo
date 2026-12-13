@@ -13,15 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# ── Hardened build ─────────────────────────────────────────────────────────
-# • Base images pinned by digest (multi-arch list, fetched 2026-12-11).
-#   Bump deliberately — a moved tag silently breaks reproducibility.
-# • References are digest-only (no tag@digest pair — SonarQube flags both;
-#   the tag lives in the comment above each FROM).
-# • Non-root: uid/gid 1000 matches runAsUser/runAsGroup in the
-#   kubernetes-manifests.
-# • exec-form ENTRYPOINT (proper signal handling).
-
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
@@ -53,17 +44,17 @@ RUN apk update \
     
 WORKDIR /loadgen
 
-COPY --from=builder /install /usr/local
+USER 1000:1000
+
+COPY --chown=1000:1000 --from=builder /install /usr/local
 
 # Add application code.
 COPY locustfile.py .
 COPY entrypoint.sh .
+COPY requirements.in .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True
-
-# Non-root user; uid/gid 1000 matches runAsUser in kubernetes-manifests.
-USER 1000:1000
 
 LABEL org.opencontainers.image.title="loadgenerator" \
       org.opencontainers.image.source="https://github.com/traipoap/microservices-demo" \

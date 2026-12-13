@@ -54,6 +54,8 @@ COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 # package-lock.json, local notes, etc.) out of the image.
 COPY --chown=1000:1000 \
     package.json \
+    client.js \
+    genproto.sh \
     server.js \
     data/ \
     proto/ \
