@@ -25,7 +25,11 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
+<<<<<<< HEAD
 FROM --platform=$BUILDPLATFORM python:3.12.16-alpine3.25 AS base
+=======
+FROM --platform=$BUILDPLATFORM python:alpine3.25 AS base
+>>>>>>> 61d02bd2 (chore: update Dockerfile to use python:alpine3.25 and upgrade setuptools)
 
 FROM base AS builder
 
@@ -48,12 +52,17 @@ ENV PYTHONUNBUFFERED=1
 RUN apk update \
     && apk add --no-cache libstdc++ \
 <<<<<<< HEAD
+<<<<<<< HEAD
     && rm -rf /var/cache/apk/*
 
 WORKDIR /loadgen
 =======
     && rm -rf /var/cache/apk/* \
     && pip install --upgrade pip setuptools
+=======
+    && apk upgrade --no-cache py3-setuptools \
+    && rm -rf /var/cache/apk/*
+>>>>>>> 61d02bd2 (chore: update Dockerfile to use python:alpine3.25 and upgrade setuptools)
 
     WORKDIR /loadgen
 >>>>>>> 09ac1870 (chore: optimize Dockerfile by removing redundant apk cache cleanup and upgrading pip)
