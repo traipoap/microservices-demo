@@ -13,16 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# ── Hardened build ─────────────────────────────────────────────────────────
-# • Base image pinned by digest (multi-arch list, fetched 2026-12-11 and
-#   verified against the registry for python:3.15.3-alpine3.25). Digest-only
-#   reference (no tag@digest pair — SonarQube flags both; the tag lives in
-#   the comment above the FROM). Bump deliberately — a moved tag silently
-#   breaks reproducibility.
-# • Non-root: uid/gid 1000 matches runAsUser in the kubernetes-manifests.
-# • exec-form ENTRYPOINT; locust runs --headless => no listening port to EXPOSE.
-
-# Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
 FROM --platform=$BUILDPLATFORM python:3.12.16-alpine3.25 AS base

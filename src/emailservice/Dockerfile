@@ -25,8 +25,7 @@
 # Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-# python:3.14.7-alpine @ sha256:9e9fde4d32eedce0b661d9ab91e826b62dddf28e928c230ec55f1866cac66b01
-FROM --platform=$BUILDPLATFORM python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7 AS base
+FROM --platform=$BUILDPLATFORM python:3.12.16-alpine3.25 AS base
 
 FROM base AS builder
 
