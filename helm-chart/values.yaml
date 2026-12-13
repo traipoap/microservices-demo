@@ -60,7 +60,7 @@ adService:
   name: adservice
   image:
     repository: ghcr.io/traipoap/adservice
-    name: "dd7fa04772543570d35d1d460fdab216b7c30947"
+    name: "e0563e535acd49524ec26d3cdff74ecff848bfd7"
   resources:
     requests:
       cpu: 200m
