@@ -34,6 +34,7 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache g++ linux-headers \
+    && pip install --no-cache-dir --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
 COPY requirements.txt .
@@ -48,7 +49,6 @@ ENV PYTHONUNBUFFERED=1
 RUN apk update \
     && apk add --no-cache libstdc++ \
     && pip install --no-cache-dir --upgrade pip setuptools \
-    && python3 -m pip install --no-cache-dir --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
 WORKDIR /loadgen
@@ -60,7 +60,7 @@ COPY --chown=root:root --chmod=775 --from=builder /install /usr/local
 # Add application code.
 COPY --chown=root:root --chmod=775 locustfile.py .
 COPY --chown=root:root --chmod=775 entrypoint.sh .
-# COPY --chown=1000:1000 --chmod=775 requirements.in .
+COPY --chown=1000:1000 --chmod=775 requirements.in .
 
 # enable gevent support in debugger
 ENV GEVENT_SUPPORT=True
