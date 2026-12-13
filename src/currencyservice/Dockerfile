@@ -47,6 +47,8 @@ RUN npm install --omit=dev
 # `apk add nodejs` version).
 FROM --platform=$BUILDPLATFORM node@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392
 
+RUN apk update && apk upgrade --no-cache
+
 WORKDIR /usr/src/app
 
 # Non-root user (numeric UID/GID; the node alpine image already maps uid/gid
@@ -54,8 +56,6 @@ WORKDIR /usr/src/app
 USER 1000:1000
 
 COPY --from=builder --chown=1000:1000 /usr/src/app/node_modules ./node_modules
-
-RUN apk update && apk upgrade --no-cache
 
 # Copy only the files the server needs at runtime — not the whole build
 # context. This keeps dev/build files (client.js, genproto.sh,
