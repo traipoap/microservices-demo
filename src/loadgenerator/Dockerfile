@@ -47,10 +47,11 @@ ENV PYTHONUNBUFFERED=1
 
 RUN apk update \
     && apk add --no-cache libstdc++ \
-    && python3 -m pip install --upgrade pip setuptools \
+    && pip install --no-cache-dir --upgrade pip setuptools \
+    && python3 -m pip install --no-cache-dir --upgrade pip setuptools \
     && rm -rf /var/cache/apk/*
 
-    WORKDIR /loadgen
+WORKDIR /loadgen
 
 USER 1000:1000
 
