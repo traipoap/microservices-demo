@@ -34,8 +34,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25
 
-RUN apk update && apk upgrade --no-cache
-RUN rm -rf /usr/local/lib/node_modules/npm \
+RUN apk update && apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm \
            /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm \
            /usr/local/bin/npx \
