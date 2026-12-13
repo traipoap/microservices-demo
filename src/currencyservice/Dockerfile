@@ -29,8 +29,7 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 
-# RUN npm install --omit=dev
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm install --omit=dev
 
 FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25
 

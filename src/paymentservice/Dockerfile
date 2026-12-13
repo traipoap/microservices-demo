@@ -39,8 +39,7 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 
-# RUN npm install --omit=dev
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm install --omit=dev
 
 # node:24.20.0-alpine @ sha256:e67514e5... — same digest as the builder:
 # the runtime Node ABI always matches the compiled native deps (no floating
