@@ -53,7 +53,7 @@ RUN apk update \
 WORKDIR /loadgen
 =======
     && rm -rf /var/cache/apk/* \
-    && pip install --upgrade pip
+    && pip install --upgrade pip setuptools
 
     WORKDIR /loadgen
 >>>>>>> 09ac1870 (chore: optimize Dockerfile by removing redundant apk cache cleanup and upgrading pip)
