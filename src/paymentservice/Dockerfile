@@ -59,8 +59,7 @@ USER 1000:1000
 
 COPY --chown=1000:1000 --from=builder /usr/src/app/node_modules ./node_modules
 
-COPY --chown=1000:1000 \
-    package.json \
+COPY --chown=1000:1000 --chmod=775 package.json \
     charge.js \
     index.js \
     logger.js \
