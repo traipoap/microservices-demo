@@ -86,7 +86,7 @@ checkoutService:
   name: checkoutservice
   image:
     repository: ghcr.io/traipoap/checkoutservice
-    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
+    name: "94497b6a82f09349d7cc54d2d1905fee4d8e660f"
   resources:
     requests:
       cpu: 100m
@@ -99,7 +99,7 @@ currencyService:
   name: currencyservice
   image:
     repository: ghcr.io/traipoap/currencyservice
-    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
+    name: "af37cd9ff0163cd18e4f335e09eaa33c1d2b9167"
   resources:
     requests:
       cpu: 100m
@@ -125,7 +125,7 @@ frontend:
   name: frontend
   image:
     repository: ghcr.io/traipoap/frontend
-    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
+    name: "eb9ae7d1d94df2554db3cc0d5c581715ebf4339f"
   externalService: true
   cymbalBranding: false
   # One of: local, gcp, aws, azure, onprem, alibaba. When not set, defaults to "local" unless running in GKE, otherwise auto-sets to gcp.
@@ -152,7 +152,7 @@ loadGenerator:
   name: loadgenerator
   image:
     repository: ghcr.io/traipoap/loadgenerator
-    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
+    name: "94497b6a82f09349d7cc54d2d1905fee4d8e660f"
   checkFrontendInitContainer: true
   resources:
     requests:
@@ -166,7 +166,7 @@ paymentService:
   name: paymentservice
   image:
     repository: ghcr.io/traipoap/paymentservice
-    name: "9b3a7f1b60aa7c1652bfa42b71ae1014b5a47c9a"
+    name: "94497b6a82f09349d7cc54d2d1905fee4d8e660f"
   resources:
     requests:
       cpu: 100m
@@ -179,7 +179,7 @@ productCatalogService:
   name: productcatalogservice
   image:
     repository: ghcr.io/traipoap/productcatalogservice
-    name: "7fa857b061e07f5bc30a8d9788bbc3e215fb9f2d"
+    name: "eb9ae7d1d94df2554db3cc0d5c581715ebf4339f"
   # Specifies an extra latency to any request on productcatalogservice, by default no extra latency.
   extraLatency: ""
   resources:
@@ -207,7 +207,7 @@ shippingService:
   name: shippingservice
   image:
     repository: ghcr.io/traipoap/shippingservice
-    name: "9ee2605be47a8ecc5c784bb4798868863131c831"
+    name: "94497b6a82f09349d7cc54d2d1905fee4d8e660f"
   resources:
     requests:
       cpu: 100m
