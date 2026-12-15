@@ -25,8 +25,12 @@ RUN dotnet publish cartservice.csproj -c Debug -o /out
 # Building final image used in running container
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS final
 # Installing procps on the container to enable debugging of .NET Core
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends unzip procps wget
+RUN apt-get update && \
+    apt-get dist-upgrade -y --no-install-recommends && \
+    apt-get install  -y --no-install-recommends unzip procps wget && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+    
 WORKDIR /app
 COPY --from=publish /out .
 ENV ASPNETCORE_HTTP_PORTS=7070
