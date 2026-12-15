@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM mcr.microsoft.com/dotnet/sdk@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS builder
 WORKDIR /app
 COPY . .
 RUN dotnet restore cartservice.csproj
@@ -21,13 +21,14 @@ RUN dotnet build "./cartservice.csproj" -c Debug -o /out
 FROM build AS publish
 RUN dotnet publish cartservice.csproj -c Debug -o /out
 
+# https://mcr.microsoft.com/artifact/mar/dotnet/aspnet
 # Building final image used in running container
-FROM mcr.microsoft.com/dotnet/aspnet@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS final
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled AS final
 # Installing procps on the container to enable debugging of .NET Core
 RUN apt-get update \
     && apt-get install -y unzip procps wget
 WORKDIR /app
 COPY --from=publish /out .
 ENV ASPNETCORE_HTTP_PORTS=7070
-
+USER 1000
 ENTRYPOINT ["dotnet", "cartservice.dll"]
