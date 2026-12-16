@@ -43,7 +43,7 @@ spec:
               - ALL
           privileged: false
           readOnlyRootFilesystem: true
-        image: ghcr.io/traipoap/cartservice:f508e1f86904d2352e0faef1808c49ea1e0bd8fe
+        image: ghcr.io/traipoap/cartservice:68a75394e393add457e80a47bab3517eb896cf71
         ports:
         - containerPort: 7070
         env:
