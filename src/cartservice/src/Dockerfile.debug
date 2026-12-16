@@ -24,7 +24,7 @@ RUN dotnet publish cartservice.csproj -c Debug -o /out
 # https://mcr.microsoft.com/artifact/mar/dotnet/aspnet
 # Building final image used in running container
 # FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS final
-FROM --platform=$BUILDPLATFORM debian:trixie-slim AS final
+FROM --platform=$BUILDPLATFORM debian:trixie-slim
 # Installing procps on the container to enable debugging of .NET Core
 RUN apt-get update && \
     apt-get dist-upgrade -y --no-install-recommends && \
